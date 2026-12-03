@@ -18,7 +18,6 @@ import logoDarkAges from '../assets/vampire-dark-ages-logo.png';
 
 interface NavbarProps {
   usuarioAtual: User;
-  onTrocarUsuario: (novoUsuario: User) => void;
   onVoltarDashboard?: () => void;
   onAbrirConfigMestre?: () => void;
   onAbrirPaletaCores?: () => void;
@@ -29,7 +28,6 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({
   usuarioAtual,
-  onTrocarUsuario,
   onVoltarDashboard,
   onAbrirConfigMestre,
   onAbrirPaletaCores,
@@ -40,7 +38,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [menuAberto, setMenuAberto] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [atualizandoApp, setAtualizandoApp] = useState(false);
-  const usuarios = storageService.getUsuarios();
 
   const handleForcarAtualizacao = async () => {
     setAtualizandoApp(true);
@@ -241,37 +238,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                     {usuarioAtual.nome}
                   </p>
                   <p className="text-[10px] text-[#a89f91] font-mono truncate">
-                    @{usuarioAtual.nick || usuarioAtual.nome.toLowerCase().replace(/\s+/g, '')}
+                    @{usuarioAtual.nick || usuarioAtual.nome.toLowerCase().replace(/\s+/g, '')} •{' '}
+                    {usuarioAtual.role === 'mestre' ? 'Mestre' : 'Jogador'}
                   </p>
                 </div>
 
-                <div className="px-2 py-1">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#706456] block px-1 my-1">
-                    Alternar Identidade:
-                  </span>
-                  {usuarios.map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => {
-                        onTrocarUsuario(u);
-                        setMenuAberto(false);
-                      }}
-                      className={`w-full text-left px-2 py-1.5 text-xs rounded-xs flex items-center justify-between cursor-pointer transition-colors ${u.id === usuarioAtual.id
-                          ? 'bg-[#8b0000] text-white font-bold'
-                          : 'text-[#ded6cb] hover:bg-[#251419]'
-                        }`}
-                    >
-                      <span className="truncate">{u.nome}</span>
-                      <span className="text-[10px] opacity-75">
-                        {u.role === 'mestre' ? '👑' : '🗡️'}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-
                 {onLogout && (
-                  <div className="border-t border-[#251419] p-1">
+                  <div className="p-1">
                     <button
                       type="button"
                       onClick={() => {

@@ -30,9 +30,14 @@ export const PainelJogadoresMestre: React.FC = () => {
   const [erro, setErro] = useState<string | null>(null);
 
   const carregarUsuarios = async () => {
+    const atual = storageService.getUsuarioAtual();
+    if (!atual || atual.role !== 'mestre') return;
     setCarregando(true);
     try {
-      const res = await fetch('/api/usuarios');
+      const res = await fetch(
+        `/api/usuarios?solicitanteId=${encodeURIComponent(atual.id)}&_t=${Date.now()}`,
+        { cache: 'no-store' }
+      );
       if (res.ok) {
         const dados = await res.json();
         setUsuarios(dados);
@@ -53,7 +58,12 @@ export const PainelJogadoresMestre: React.FC = () => {
     setErro(null);
     setMensagemSucesso(null);
     try {
-      const msg = await storageService.recuperarSenha(usuarioEditando.nick, novaSenha.trim());
+      const atual = storageService.getUsuarioAtual();
+      const msg = await storageService.recuperarSenha(
+        usuarioEditando.nick,
+        novaSenha.trim(),
+        atual?.id
+      );
       setMensagemSucesso(msg || `Senha de "${usuarioEditando.nome}" alterada com sucesso!`);
       setUsuarioEditando(null);
       setNovaSenha('');
@@ -75,7 +85,8 @@ export const PainelJogadoresMestre: React.FC = () => {
     ) {
       setErro(null);
       setMensagemSucesso(null);
-      const sucesso = await storageService.excluirUsuario(u.id);
+      const atual = storageService.getUsuarioAtual();
+      const sucesso = await storageService.excluirUsuario(u.id, atual?.id);
       if (sucesso) {
         setUsuarios((prev) => prev.filter((item) => item.id !== u.id));
         setMensagemSucesso(`Cadastro de @${u.nick} excluído com sucesso!`);

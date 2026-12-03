@@ -18,9 +18,17 @@ import { TABELAS_TESTES_PADRAO_1E } from '../data/tabelasTestes1E';
 import { QUALIDADES_DEFEITOS_1E } from '../data/qualidadesDefeitos1E';
 
 const STORAGE_KEY_PERSONAGENS = 'vampiro_dark_ages_personagens_v1';
-const STORAGE_KEY_USERS = 'vampiro_dark_ages_users_v1';
+const STORAGE_KEY_USERS_LEGACY = 'vampiro_dark_ages_users_v1';
+const STORAGE_KEY_MESTRE_ID = 'vampiro_dark_ages_mestre_id_v1';
 const STORAGE_KEY_AUTH = 'vampiro_dark_ages_auth_v1';
 const STORAGE_KEY_CONFIG = 'vampiro_dark_ages_config_v1';
+
+// Limpeza imediata do cache legado de múltiplos usuários/contas demo no navegador
+try {
+  localStorage.removeItem(STORAGE_KEY_USERS_LEGACY);
+} catch {
+  // Ignora ambientes sem localStorage
+}
 
 export const DADOS_ELISIO_PADRAO: DadosElisio = {
   imagem: '',
@@ -134,28 +142,9 @@ export function ajustarVitalidadeCorpoGrande(
   return base;
 }
 
-export const USUARIOS_PADRAO: User[] = [
-  {
-    id: 'mestre_demo',
-    nome: 'Mestre Alucard',
-    nick: 'alucard',
-    email: 'mestre@darkages.com',
-    role: 'mestre',
-    senha: '123',
-  },
-  {
-    id: 'jogador_demo',
-    nome: 'Julian, o Cavaleiro',
-    nick: 'julian',
-    email: 'jogador@darkages.com',
-    role: 'jogador',
-    senha: '123',
-  },
-];
-
 export const PERSONAGEM_ZERADO_MODELO: Omit<Personagem, 'id' | 'createdAt' | 'updatedAt'> = {
-  usuarioId: 'mestre_demo',
-  usuarioNome: 'Mestre Alucard',
+  usuarioId: '',
+  usuarioNome: '',
   tipo: 'jogador',
   nome: 'Novo Cainita',
   jogador: '',
@@ -657,35 +646,37 @@ export const storageService = {
     await this.salvarConfiguracaoMesa(config);
   },
 
-  // Usuários e Autenticação
-  getUsuarios(): User[] {
-    const raw = localStorage.getItem(STORAGE_KEY_USERS);
-    if (!raw) {
-      return USUARIOS_PADRAO;
-    }
+  // Usuários e Autenticação (sem armazenamento de lista multiusuário/contas demo em cache local)
+  getMestreIdCache(): string | null {
     try {
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : USUARIOS_PADRAO;
+      return localStorage.getItem(STORAGE_KEY_MESTRE_ID);
     } catch {
-      return USUARIOS_PADRAO;
+      return null;
     }
   },
 
-  salvarUsuarioLocal(user: User): void {
-    const todos = this.getUsuarios();
-    const idx = todos.findIndex((u) => u.id === user.id);
-    if (idx >= 0) {
-      todos[idx] = user;
-    } else {
-      todos.push(user);
+  setMestreIdCache(id: string | null): void {
+    try {
+      if (id) {
+        localStorage.setItem(STORAGE_KEY_MESTRE_ID, id);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_MESTRE_ID);
+      }
+    } catch {
+      // Ignora ambientes sem localStorage
     }
-    localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(todos));
+  },
+
+  isFichaRestritaAoMestre(p: Personagem, user?: User | null): boolean {
+    if (!user || user.role !== 'jogador') return false;
+    if (p.tipo === 'npc') return true;
+    const mestreId = this.getMestreIdCache();
+    return Boolean(mestreId && p.usuarioId === mestreId);
   },
 
   async login(identificador: string, senha?: string): Promise<User> {
     const clean = identificador.toLowerCase().trim();
 
-    // 1. Tentar login direto na nuvem (Cloudflare D1) por Nick ou Email
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
@@ -695,37 +686,21 @@ export const storageService = {
 
       if (res.ok) {
         const user: User = await res.json();
-        this.salvarUsuarioLocal(user);
         this.setUsuarioAtual(user);
-        return user;
-      } else {
-        const erroJson = await res.json().catch(() => null);
-        if (erroJson?.erro) {
-          throw new Error(erroJson.erro);
+        if (user.role === 'mestre') {
+          this.setMestreIdCache(user.id);
         }
+        return user;
       }
+
+      const erroJson = await res.json().catch(() => null);
+      throw new Error(erroJson?.erro || 'Nick ou Senha incorretos.');
     } catch (err) {
-      if (err instanceof Error && !err.message.includes('fetch')) {
+      if (err instanceof Error && !err.message.toLowerCase().includes('fetch')) {
         throw err;
       }
+      throw new Error('Não foi possível conectar ao servidor. Verifique sua conexão.');
     }
-
-    // 2. Fallback local se offline
-    const usuarios = this.getUsuarios();
-    const encontrado = usuarios.find(
-      (u) =>
-        (u.nick && u.nick.toLowerCase().trim() === clean) ||
-        (u.email && u.email.toLowerCase().trim() === clean) ||
-        u.nome.toLowerCase().trim() === clean
-    );
-    if (!encontrado) {
-      throw new Error('Nick não encontrado ou credenciais inválidas.');
-    }
-    if (encontrado.senha && senha && encontrado.senha !== senha) {
-      throw new Error('Senha incorreta.');
-    }
-    this.setUsuarioAtual(encontrado);
-    return encontrado;
   },
 
   async cadastrar(
@@ -737,7 +712,6 @@ export const storageService = {
   ): Promise<User> {
     const cleanNick = nick.toLowerCase().trim().replace(/\s+/g, '');
 
-    // 1. Tentar cadastro na nuvem (Cloudflare D1)
     try {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
@@ -753,36 +727,20 @@ export const storageService = {
 
       if (res.ok) {
         const novo: User = await res.json();
-        this.salvarUsuarioLocal(novo);
         this.setUsuarioAtual(novo);
+        if (novo.role === 'mestre') {
+          this.setMestreIdCache(novo.id);
+        }
         return novo;
-      } else {
-        const erroJson = await res.json().catch(() => null);
-        throw new Error(erroJson?.erro || 'Erro ao registrar usuário no servidor.');
       }
+
+      const erroJson = await res.json().catch(() => null);
+      throw new Error(erroJson?.erro || 'Erro ao registrar usuário no servidor.');
     } catch (err) {
-      if (err instanceof Error && !err.message.includes('fetch')) {
+      if (err instanceof Error && !err.message.toLowerCase().includes('fetch')) {
         throw err;
       }
-      // Fallback local se estiver offline
-      const usuarios = this.getUsuarios();
-      if (usuarios.some((u) => u.nick && u.nick.toLowerCase() === cleanNick)) {
-        throw new Error('Já existe um jogador com este Nick no cache local.');
-      }
-      if (role === 'mestre' && usuarios.some((u) => u.role === 'mestre')) {
-        throw new Error('A Crônica já possui um Mestre ativo. Só pode haver 1 único Mestre no sistema.');
-      }
-      const novo: User = {
-        id: 'usr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
-        nome: nome.trim(),
-        nick: cleanNick,
-        email: email || `${cleanNick}@darkages.local`,
-        role,
-        senha: senha || '123',
-      };
-      this.salvarUsuarioLocal(novo);
-      this.setUsuarioAtual(novo);
-      return novo;
+      throw new Error('Não foi possível conectar ao servidor para concluir o cadastro.');
     }
   },
 
@@ -790,27 +748,86 @@ export const storageService = {
     const raw = localStorage.getItem(STORAGE_KEY_AUTH);
     if (!raw) return null;
     try {
-      return JSON.parse(raw);
+      const parsed: User = JSON.parse(raw);
+      // Invalida automaticamente sessões antigas de contas de demonstração removidas
+      if (parsed.id === 'mestre_demo' || parsed.id === 'jogador_demo') {
+        localStorage.removeItem(STORAGE_KEY_AUTH);
+        return null;
+      }
+      if (parsed.role === 'mestre') {
+        this.setMestreIdCache(parsed.id);
+      }
+      return parsed;
     } catch {
       return null;
     }
   },
 
   setUsuarioAtual(user: User): void {
+    localStorage.removeItem(STORAGE_KEY_USERS_LEGACY);
     localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(user));
   },
 
   logout(): void {
     localStorage.removeItem(STORAGE_KEY_AUTH);
+    localStorage.removeItem(STORAGE_KEY_USERS_LEGACY);
   },
 
-  async recuperarSenha(identificador: string, novaSenha: string): Promise<string> {
+  async validarSessaoAtual(): Promise<{ valida: boolean; usuario: User | null }> {
+    const atual = this.getUsuarioAtual();
+    if (!atual) {
+      return { valida: false, usuario: null };
+    }
+
+    try {
+      const res = await fetch(
+        `/api/auth/validar-sessao?id=${encodeURIComponent(atual.id)}&_t=${Date.now()}`,
+        {
+          cache: 'no-store',
+          headers: {
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            Pragma: 'no-cache',
+          },
+        }
+      );
+
+      if (res.status === 404 || res.status === 401) {
+        this.logout();
+        return { valida: false, usuario: null };
+      }
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.valido === false) {
+          this.logout();
+          return { valida: false, usuario: null };
+        }
+        if (data?.valido && data?.usuario) {
+          this.setUsuarioAtual(data.usuario);
+          if (data.usuario.role === 'mestre') {
+            this.setMestreIdCache(data.usuario.id);
+          }
+          return { valida: true, usuario: data.usuario };
+        }
+      }
+    } catch {
+      // Se estiver offline, mantém sessão válida até reconexão
+    }
+
+    return { valida: true, usuario: atual };
+  },
+
+  async recuperarSenha(
+    identificador: string,
+    novaSenha: string,
+    solicitanteId?: string
+  ): Promise<string> {
     const clean = identificador.toLowerCase().trim();
     try {
       const res = await fetch('/api/auth/recuperar-senha', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nick: clean, novaSenha }),
+        body: JSON.stringify({ nick: clean, novaSenha, solicitanteId }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -839,14 +856,15 @@ export const storageService = {
     }
   },
 
-  async excluirUsuario(id: string): Promise<boolean> {
+  async excluirUsuario(id: string, solicitanteId?: string): Promise<boolean> {
     try {
-      const res = await fetch(`/api/usuarios/${id}`, { method: 'DELETE' });
+      const query = solicitanteId ? `?solicitanteId=${encodeURIComponent(solicitanteId)}` : '';
+      const res = await fetch(`/api/usuarios/${encodeURIComponent(id)}${query}`, {
+        method: 'DELETE',
+      });
       if (res.ok) {
-        // Limpar do cache local
-        const todos = this.getUsuarios().filter((u) => u.id !== id);
-        localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(todos));
-        // Limpar personagens desse usuário
+        localStorage.removeItem(STORAGE_KEY_USERS_LEGACY);
+        // Limpar personagens desse usuário no cache local
         const personagens = this.getPersonagens().filter((p) => p.usuarioId !== id);
         localStorage.setItem(STORAGE_KEY_PERSONAGENS, JSON.stringify(personagens));
         return true;
@@ -857,20 +875,30 @@ export const storageService = {
     }
   },
 
-  async checarStatusMestre(): Promise<{ temMestre: boolean; mestreNome?: string; mestreNick?: string }> {
+  async checarStatusMestre(): Promise<{ temMestre: boolean; mestreId?: string | null }> {
     try {
-      const res = await fetch('/api/auth/status-mestre');
+      const res = await fetch(`/api/auth/status-mestre?_t=${Date.now()}`, {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache',
+        },
+      });
       if (res.ok) {
-        return await res.json();
+        const data = await res.json();
+        this.setMestreIdCache(data?.mestreId || null);
+        return {
+          temMestre: Boolean(data?.temMestre),
+          mestreId: data?.mestreId || null,
+        };
       }
     } catch {
-      // Ignora erro de rede e cai no local
+      // Ignora erro de rede e usa cache apenas de mestreId
     }
-    const localMestre = this.getUsuarios().find((u) => u.role === 'mestre');
+    const localMestreId = this.getMestreIdCache();
     return {
-      temMestre: Boolean(localMestre),
-      mestreNome: localMestre?.nome,
-      mestreNick: localMestre?.nick,
+      temMestre: Boolean(localMestreId),
+      mestreId: localMestreId,
     };
   },
 
@@ -890,13 +918,8 @@ export const storageService = {
         throw new Error(data.erro || 'Falha ao transferir privilégios de Mestre.');
       }
 
-      // Atualizar cache local
-      const usuarios = this.getUsuarios().map((u) => {
-        if (u.id === mestreAtualId) return { ...u, role: 'jogador' as UserRole };
-        if (u.id === novoMestreId) return { ...u, role: 'mestre' as UserRole };
-        return u;
-      });
-      localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(usuarios));
+      this.setMestreIdCache(novoMestreId);
+      localStorage.removeItem(STORAGE_KEY_USERS_LEGACY);
 
       // Se o usuário logado for o mestre antigo, atualiza seu auth para jogador
       const atual = this.getUsuarioAtual();
@@ -996,10 +1019,9 @@ export const storageService = {
 
           // Regra de Sigilo Absoluto: Jogador visualiza seus próprios personagens e de outros jogadores (mas NUNCA NPCs ou fichas criadas pelo Mestre)
           if (user.role === 'jogador') {
-            const usuarios = this.getUsuarios();
-            const mestre = usuarios.find((u) => u.role === 'mestre');
+            const mestreId = this.getMestreIdCache();
             const listaPermitida = normalizados.filter(
-              (p) => p.tipo !== 'npc' && (!mestre || p.usuarioId !== mestre.id)
+              (p) => p.tipo !== 'npc' && (!mestreId || p.usuarioId !== mestreId)
             );
             localStorage.setItem(STORAGE_KEY_PERSONAGENS, JSON.stringify(listaPermitida));
             return listaPermitida;
@@ -1040,9 +1062,8 @@ export const storageService = {
       return todos;
     }
     // Regra estrita de sigilo: Jogador visualiza fichas onde tipo !== 'npc' e que não sejam do Mestre
-    const usuarios = this.getUsuarios();
-    const mestre = usuarios.find((u) => u.role === 'mestre');
-    return todos.filter((p) => p.tipo !== 'npc' && (!mestre || p.usuarioId !== mestre.id));
+    const mestreId = this.getMestreIdCache();
+    return todos.filter((p) => p.tipo !== 'npc' && (!mestreId || p.usuarioId !== mestreId));
   },
 
   getPersonagem(id: string, user?: User | null): Personagem | null {
@@ -1050,11 +1071,8 @@ export const storageService = {
     const p = todos.find((item) => item.id === id) ?? null;
     if (!p) return null;
     // Bloqueio de sigilo: Se o usuário informado for jogador, impede acesso a NPCs ou fichas criadas pelo Mestre
-    if (user && user.role === 'jogador') {
-      if (p.tipo === 'npc') return null;
-      const usuarios = this.getUsuarios();
-      const mestre = usuarios.find((u) => u.role === 'mestre');
-      if (mestre && p.usuarioId === mestre.id) return null;
+    if (this.isFichaRestritaAoMestre(p, user)) {
+      return null;
     }
     return normalizarPersonagem(p);
   },
@@ -1269,7 +1287,7 @@ export const storageService = {
       : this.getPersonagens();
 
     const dados = {
-      usuarios: isJogador ? (usuarioAtual ? [usuarioAtual] : []) : this.getUsuarios(),
+      usuarios: usuarioAtual ? [usuarioAtual] : [],
       personagens: personagensExportar,
       configuracaoMesa: this.getConfiguracaoMesa(),
       exportadoEm: new Date().toISOString(),
@@ -1283,9 +1301,7 @@ export const storageService = {
       if (Array.isArray(parsed.personagens)) {
         localStorage.setItem(STORAGE_KEY_PERSONAGENS, JSON.stringify(parsed.personagens));
       }
-      if (Array.isArray(parsed.usuarios)) {
-        localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(parsed.usuarios));
-      }
+      localStorage.removeItem(STORAGE_KEY_USERS_LEGACY);
       if (parsed.configuracaoMesa) {
         localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(parsed.configuracaoMesa));
       }

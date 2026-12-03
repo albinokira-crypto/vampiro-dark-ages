@@ -1,6 +1,6 @@
 {
-    "version": "v1.25.0",
-    "versionCode": 1250,
-    "updatedAt": "2026-11-27T20:45:00.000Z",
-    "changelog": "ui: aviso explicativo único com a Regra (Soma dos níveis x3) no topo de Meta-Disciplinas e custo limpo em XP nos cards"
+    "version": "v1.26.0",
+    "versionCode": 1260,
+    "updatedAt": "2026-12-03T16:43:00.000Z",
+    "changelog": "security: remoção da troca de identidade sem senha ao desconectar, remoção das contas demo Alucard/Julian e proteção de rotas de login/usuários"
 }

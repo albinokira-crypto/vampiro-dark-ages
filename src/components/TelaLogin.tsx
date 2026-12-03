@@ -36,8 +36,7 @@ export const TelaLogin: React.FC<TelaLoginProps> = ({ onLoginSucesso, onAbrirPal
   const [temConvite, setTemConvite] = useState<boolean>(false);
   const [statusMestre, setStatusMestre] = useState<{
     temMestre: boolean;
-    mestreNome?: string;
-    mestreNick?: string;
+    mestreId?: string | null;
   }>({ temMestre: false });
   const [contasEncontradas, setContasEncontradas] = useState<
     Array<{ nome: string; nick: string; email?: string; role: string }>
@@ -134,30 +133,6 @@ export const TelaLogin: React.FC<TelaLoginProps> = ({ onLoginSucesso, onAbrirPal
     }
   };
 
-  const handleEntradaRapida = async (nickPredefinido: string) => {
-    setErro(null);
-    setSucesso(null);
-    setCarregando(true);
-    try {
-      const user = await storageService.login(nickPredefinido, '123');
-      onLoginSucesso(user);
-    } catch {
-      // Se tiver outra senha (ex: Diego)
-      try {
-        const user = await storageService.login(nickPredefinido, 'Irons365.');
-        onLoginSucesso(user);
-      } catch (err: unknown) {
-        if (err instanceof Error) {
-          setErro(err.message);
-        } else {
-          setErro('Não foi possível entrar com a conta demo.');
-        }
-      }
-    } finally {
-      setCarregando(false);
-    }
-  };
-
   return (
     <div className="min-h-screen bg-[#070506] flex items-center justify-center p-4 relative overflow-hidden font-body text-[#ded6cb]">
       {/* Luz ambiente de sangue no fundo */}
@@ -187,7 +162,7 @@ export const TelaLogin: React.FC<TelaLoginProps> = ({ onLoginSucesso, onAbrirPal
             className="vda-logo-img w-full max-w-[280px] sm:max-w-[320px] mx-auto object-contain drop-shadow-[0_4px_12px_rgba(255,255,255,0.18)]"
           />
           <p className="text-xs text-[#a89f91] font-serif tracking-wide">
-            Portal da Crônica • Acesso Rápido por Nick
+            Portal da Crônica • Acesso por Nick e Senha
           </p>
         </div>
 
@@ -313,7 +288,7 @@ export const TelaLogin: React.FC<TelaLoginProps> = ({ onLoginSucesso, onAbrirPal
                   <input
                     type="text"
                     required
-                    placeholder="Ex: Diego Albino ou Sir Julian"
+                    placeholder="Ex: Seu nome ou do personagem"
                     value={nome}
                     onChange={(e) => setNome(e.target.value)}
                     className="w-full bg-[#181115] border border-[#3b181b] rounded-xs px-3 py-2.5 pl-9 text-xs text-white placeholder-[#706456] focus:outline-none focus:border-[#8b0000]"
@@ -330,7 +305,7 @@ export const TelaLogin: React.FC<TelaLoginProps> = ({ onLoginSucesso, onAbrirPal
                   <input
                     type="text"
                     required
-                    placeholder="Ex: diego, alucard, kira..."
+                    placeholder="Ex: cainita, cavaleiro..."
                     value={nick}
                     onChange={(e) => setNick(e.target.value.toLowerCase().replace(/\s+/g, ''))}
                     className="w-full bg-[#181115] border border-[#3b181b] rounded-xs px-3 py-2.5 pl-9 text-xs text-[#d4af37] font-mono font-bold placeholder-[#706456] focus:outline-none focus:border-[#8b0000]"
@@ -365,7 +340,7 @@ export const TelaLogin: React.FC<TelaLoginProps> = ({ onLoginSucesso, onAbrirPal
                     onClick={() => {
                       if (statusMestre.temMestre) {
                         setErro(
-                          `A Crônica já possui um Mestre ativo (${statusMestre.mestreNome || ''} @${statusMestre.mestreNick || ''}). Só pode haver 1 único login de Mestre no sistema. Novos membros devem entrar como Jogador.`
+                          'A Crônica já possui um Mestre ativo. Só pode haver 1 único login de Mestre no sistema. Novos membros devem entrar como Jogador.'
                         );
                         setRole('jogador');
                         return;
@@ -457,7 +432,7 @@ export const TelaLogin: React.FC<TelaLoginProps> = ({ onLoginSucesso, onAbrirPal
                 <input
                   type="text"
                   required
-                  placeholder="Ex: diego, alucard, julian..."
+                  placeholder="Digite seu Nick de acesso..."
                   value={nick}
                   onChange={(e) => setNick(e.target.value.toLowerCase().replace(/\s+/g, ''))}
                   className="w-full bg-[#181115] border border-[#3b181b] rounded-xs px-3 py-2.5 pl-9 text-xs text-[#d4af37] font-mono font-bold placeholder-[#706456] focus:outline-none focus:border-[#8b0000]"
@@ -590,52 +565,23 @@ export const TelaLogin: React.FC<TelaLoginProps> = ({ onLoginSucesso, onAbrirPal
           </button>
         </form>
 
-        {/* Atalhos de Demonstração / Acesso Rápido */}
-        <div className="border-t border-[#251419] pt-4 space-y-2">
-          <div className="flex items-center justify-between text-[10px] font-gothic uppercase tracking-wider text-[#706456]">
-            <span>Acesso Rápido por Nick</span>
-            {modo === 'login' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setModo('buscar_login');
-                  setErro(null);
-                  setSucesso(null);
-                }}
-                className="text-[#a89f91] hover:text-[#d4af37] flex items-center gap-1 cursor-pointer"
-              >
-                <HelpCircle className="w-3 h-3" />
-                <span>Localizar Nick</span>
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-3 gap-1.5">
+        {/* Auxílio para localizar Nick do jogador (sem atalhos ou contas demo expostas) */}
+        {modo === 'login' && (
+          <div className="border-t border-[#251419] pt-3 flex items-center justify-center">
             <button
               type="button"
-              disabled={carregando}
-              onClick={() => handleEntradaRapida('diego')}
-              className="px-2 py-2 bg-[#181115] hover:bg-[#251419] border border-[#3b181b] rounded-xs text-[11px] text-[#d4af37] font-semibold text-center cursor-pointer transition-colors"
+              onClick={() => {
+                setModo('buscar_login');
+                setErro(null);
+                setSucesso(null);
+              }}
+              className="text-[11px] text-[#a89f91] hover:text-[#d4af37] flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              👑 @diego
-            </button>
-            <button
-              type="button"
-              disabled={carregando}
-              onClick={() => handleEntradaRapida('alucard')}
-              className="px-2 py-2 bg-[#181115] hover:bg-[#251419] border border-[#3b181b] rounded-xs text-[11px] text-[#ded6cb] font-semibold text-center cursor-pointer transition-colors"
-            >
-              👑 @alucard
-            </button>
-            <button
-              type="button"
-              disabled={carregando}
-              onClick={() => handleEntradaRapida('julian')}
-              className="px-2 py-2 bg-[#181115] hover:bg-[#251419] border border-[#3b181b] rounded-xs text-[11px] text-[#a89f91] font-semibold text-center cursor-pointer transition-colors"
-            >
-              🗡️ @julian
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>Esqueceu seu Nick de Jogador? Localizar pelo nome</span>
             </button>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

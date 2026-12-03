@@ -147,23 +147,35 @@ export default {
           return jsonResponse(user);
         }
 
-        // 3. RECUPERAÇÃO DE SENHA POR NICK
+        // 3. RECUPERAÇÃO DE SENHA POR NICK (protegendo conta de Mestre na tela pública)
         if (url.pathname === '/api/auth/recuperar-senha' && request.method === 'POST') {
           const body = await request.json();
           const identificador = (body.nick || body.email || '').trim().toLowerCase();
-          const { novaSenha } = body;
+          const { novaSenha, solicitanteId } = body;
 
           if (!identificador || !novaSenha) {
             return jsonResponse({ erro: 'Informe o Nick e a nova senha.' }, 400);
           }
 
           const user = await db.prepare(`
-            SELECT id, nome, nick FROM usuarios 
+            SELECT id, nome, nick, role FROM usuarios 
             WHERE lower(nick) = ? OR lower(email) = ? OR lower(nome) = ?
           `).bind(identificador, identificador, identificador).first();
 
           if (!user) {
             return jsonResponse({ erro: 'Nick não encontrado no registro da crônica.' }, 404);
+          }
+
+          if (user.role === 'mestre') {
+            const mestreSol = solicitanteId
+              ? await db.prepare("SELECT id FROM usuarios WHERE id = ? AND role = 'mestre'").bind(solicitanteId).first()
+              : null;
+            if (!mestreSol || mestreSol.id !== user.id) {
+              return jsonResponse(
+                { erro: 'Por segurança, a senha do Mestre não pode ser redefinida pela tela pública de recuperação.' },
+                403
+              );
+            }
           }
 
           await db.prepare('UPDATE usuarios SET senha = ? WHERE id = ?').bind(novaSenha, user.id).run();
@@ -175,13 +187,13 @@ export default {
           `).bind(
             'log_' + Date.now().toString(36),
             user.nick || user.nome,
-            `Senha do jogador "${user.nome}" (@${user.nick}) foi redefinida.`
+            `Senha do usuário "${user.nome}" (@${user.nick}) foi redefinida.`
           ).run();
 
           return jsonResponse({ success: true, mensagem: `Senha do Nick @${user.nick || identificador} alterada com sucesso!` });
         }
 
-        // 4. LOCALIZAR NICK ESQUECIDO (Por Nome)
+        // 4. LOCALIZAR NICK ESQUECIDO (Por Nome - apenas contas de Jogador, nunca expõe o Mestre)
         if (url.pathname === '/api/auth/buscar-login' && request.method === 'POST') {
           const body = await request.json();
           const { nome } = body;
@@ -192,27 +204,52 @@ export default {
           const { results } = await db.prepare(`
             SELECT nome, COALESCE(nick, lower(replace(nome, ' ', ''))) as nick, email, role 
             FROM usuarios 
-            WHERE lower(nome) LIKE ? OR lower(nick) LIKE ? 
+            WHERE (lower(nome) LIKE ? OR lower(nick) LIKE ?) AND role != 'mestre'
             LIMIT 5
           `).bind(`%${nome.trim().toLowerCase()}%`, `%${nome.trim().toLowerCase()}%`).all();
 
           return jsonResponse(results || []);
         }
 
-        // 4.1. STATUS DE EXISTÊNCIA DE MESTRE NA CRÔNICA
+        // 4.1. STATUS DE EXISTÊNCIA DE MESTRE NA CRÔNICA (sem expor nome ou nick)
         if (url.pathname === '/api/auth/status-mestre' && request.method === 'GET') {
           const mestre = await db.prepare(
-            "SELECT id, nome, nick FROM usuarios WHERE role = 'mestre' LIMIT 1"
+            "SELECT id FROM usuarios WHERE role = 'mestre' LIMIT 1"
           ).first();
           return jsonResponse({
             temMestre: Boolean(mestre),
-            mestreNome: mestre ? mestre.nome : null,
-            mestreNick: mestre ? mestre.nick : null,
+            mestreId: mestre ? mestre.id : null,
           });
         }
 
-        // 5. LISTAR USUÁRIOS (Para o Mestre)
+        // 4.2. VALIDAR SESSÃO ATUAL (invalida contas já excluídas e sincroniza papel)
+        if (url.pathname === '/api/auth/validar-sessao' && request.method === 'GET') {
+          const id = url.searchParams.get('id');
+          if (!id) {
+            return jsonResponse({ valido: false }, 401);
+          }
+          const user = await db.prepare(`
+            SELECT id, nome, COALESCE(nick, lower(replace(nome, ' ', ''))) as nick, email, role 
+            FROM usuarios WHERE id = ?
+          `).bind(id).first();
+
+          if (!user) {
+            return jsonResponse({ valido: false }, 404);
+          }
+
+          return jsonResponse({ valido: true, usuario: user });
+        }
+
+        // 5. LISTAR USUÁRIOS (Exclusivo para o Mestre autenticado)
         if (url.pathname === '/api/usuarios' && request.method === 'GET') {
+          const solicitanteId = url.searchParams.get('solicitanteId');
+          const mestreSol = solicitanteId
+            ? await db.prepare("SELECT id FROM usuarios WHERE id = ? AND role = 'mestre'").bind(solicitanteId).first()
+            : null;
+          if (!mestreSol) {
+            return jsonResponse({ erro: 'Acesso restrito ao Mestre da Crônica.' }, 403);
+          }
+
           const { results } = await db.prepare(`
             SELECT id, nome, COALESCE(nick, lower(replace(nome, ' ', ''))) as nick, email, role, criadoEm 
             FROM usuarios 
@@ -277,9 +314,19 @@ export default {
           });
         }
 
-        // 6. EXCLUIR CADASTRO DE USUÁRIO (Mestre da Mesa)
+        // 6. EXCLUIR CADASTRO DE USUÁRIO (Exclusivo do Mestre autenticado)
         if (url.pathname.startsWith('/api/usuarios/') && request.method === 'DELETE') {
           const id = url.pathname.replace('/api/usuarios/', '');
+          const solicitanteId = url.searchParams.get('solicitanteId');
+          const mestreSol = solicitanteId
+            ? await db.prepare("SELECT id FROM usuarios WHERE id = ? AND role = 'mestre'").bind(solicitanteId).first()
+            : null;
+          if (!mestreSol) {
+            return jsonResponse({ erro: 'Apenas o Mestre da Crônica pode excluir cadastros.' }, 403);
+          }
+          if (id === mestreSol.id) {
+            return jsonResponse({ erro: 'Não é possível excluir a conta de Mestre ativa.' }, 400);
+          }
 
           const user = await db.prepare('SELECT nome, nick FROM usuarios WHERE id = ?').bind(id).first();
           if (!user) {

@@ -40,11 +40,3 @@ CREATE TABLE IF NOT EXISTS logs_alteracoes (
   detalhes TEXT,
   criadoEm TEXT NOT NULL
 );
-
--- Inserir usuário mestre padrão se não existir
-INSERT OR IGNORE INTO usuarios (id, nome, nick, email, senha, role, criadoEm)
-VALUES ('mestre_demo', 'Mestre Alucard', 'alucard', 'mestre@darkages.com', '123', 'mestre', datetime('now'));
-
--- Inserir usuário jogador padrão se não existir
-INSERT OR IGNORE INTO usuarios (id, nome, nick, email, senha, role, criadoEm)
-VALUES ('jogador_demo', 'Julian, o Cavaleiro', 'julian', 'jogador@darkages.com', '123', 'jogador', datetime('now'));

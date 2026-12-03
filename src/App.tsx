@@ -29,6 +29,15 @@ export function App() {
 
   useEffect(() => {
     storageService.carregarConfiguracaoMesaRemota();
+    storageService.checarStatusMestre();
+    storageService.validarSessaoAtual().then((res) => {
+      if (!res.valida) {
+        setUsuarioAtual(null);
+        setPersonagemAtivoId(null);
+      } else if (res.usuario) {
+        setUsuarioAtual(res.usuario);
+      }
+    });
   }, []);
 
   // Sistema de Auto-Atualização Instantânea (padrão version.json + limpeza de cache)
@@ -64,19 +73,6 @@ export function App() {
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);
-
-  const handleTrocarUsuario = (novoUsuario: User) => {
-    storageService.setUsuarioAtual(novoUsuario);
-    setUsuarioAtual(novoUsuario);
-
-    // Se estiver em uma ficha que o novo usuário jogador não pode acessar, volta ao dashboard
-    if (personagemAtivoId) {
-      const p = storageService.getPersonagem(personagemAtivoId, novoUsuario);
-      if (novoUsuario.role === 'jogador' && !p) {
-        setPersonagemAtivoId(null);
-      }
-    }
-  };
 
   const handleLogout = () => {
     storageService.logout();
@@ -158,7 +154,6 @@ export function App() {
     <div className="min-h-screen bg-[#070506] text-[#ded6cb] selection:bg-[#8b0000] selection:text-white flex flex-col font-body">
       <Navbar
         usuarioAtual={usuarioAtual}
-        onTrocarUsuario={handleTrocarUsuario}
         onVoltarDashboard={handleVoltarDashboard}
         onAbrirConfigMestre={() => setModalConfigMestreAberto(true)}
         onAbrirPaletaCores={() => setModalPaletaAberto(true)}
