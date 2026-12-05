@@ -511,9 +511,12 @@ export function calcularStatusCombate(ficha: Personagem): {
   percepcaoEfetiva: number;
   vigorBase: number;
   forcaBase: number;
+  prontidaoBase: number;
   fortitudeNivel: number;
   potenciaNivel: number;
   rapidezNivel: number;
+  saqueRapidoNivel: number;
+  penalidadeIniciativa: number;
   absorcaoDanoNormal: number;
   absorcaoDanoAgravado: number;
   iniciativaBase: number;
@@ -549,7 +552,7 @@ export function calcularStatusCombate(ficha: Personagem): {
   const percepcaoEfetiva = Math.max(1, percepcaoBase + totalPenalidadePercepcao);
   const vigorBase = ficha.atributos.vigor || 1;
 
-  // Disciplinas Físicas
+  // Disciplinas Físicas (soma todos os níveis se houver mais de uma entrada, mantendo o padrão 1 ponto/nível)
   const disc = ficha.disciplinas || [];
   const fortitudeNivel =
     disc.find((d) => d.nome.toLowerCase().includes('fortitude'))?.nivel || 0;
@@ -559,8 +562,20 @@ export function calcularStatusCombate(ficha: Personagem): {
         d.nome.toLowerCase().includes('potência') ||
         d.nome.toLowerCase().includes('potencia')
     )?.nivel || 0;
-  const rapidezNivel =
-    disc.find((d) => d.nome.toLowerCase().includes('rapidez'))?.nivel || 0;
+  const rapidezNivel = disc
+    .filter((d) => d.nome.toLowerCase().includes('rapidez'))
+    .reduce((acc, d) => acc + (Number(d.nivel) || 0), 0);
+
+  // Habilidade Secundária: Saque Rápido (soma nível integral na Iniciativa)
+  const saqueRapidoNivel = (ficha.habilidadesSecundarias || [])
+    .filter((h) =>
+      (h.nome || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .includes('saque rapido')
+    )
+    .reduce((acc, h) => acc + (Number(h.nivel) || 0), 0);
 
   // Absorção canônica de Vampiro: A Idade das Trevas 1ª Edição:
   // Dano Letal e Contusivo: Vigor + Fortitude + Armadura
@@ -572,9 +587,14 @@ export function calcularStatusCombate(ficha: Personagem): {
   const esquivaEfetiva =
     destrezaEfetiva + (ficha.habilidades?.esquiva || 0);
 
-  // Iniciativa: Destreza Efetiva + Raciocínio + Rapidez
+  // Iniciativa: Prontidão + Raciocínio + Rapidez + Saque Rápido + penalidade única (sem duplicar)
+  const prontidaoBase = ficha.habilidades?.prontidao || 0;
   const raciocinio = ficha.atributos.raciocinio || 1;
-  const iniciativaBase = destrezaEfetiva + raciocinio + rapidezNivel;
+  const penalidadeIniciativa = Math.min(totalPenalidadeArmadura, totalPenalidadePercepcao);
+  const iniciativaBase = Math.max(
+    1,
+    prontidaoBase + raciocinio + rapidezNivel + saqueRapidoNivel + penalidadeIniciativa
+  );
 
   return {
     totalClasseArmadura,
@@ -586,9 +606,12 @@ export function calcularStatusCombate(ficha: Personagem): {
     percepcaoEfetiva,
     vigorBase,
     forcaBase,
+    prontidaoBase,
     fortitudeNivel,
     potenciaNivel,
     rapidezNivel,
+    saqueRapidoNivel,
+    penalidadeIniciativa,
     absorcaoDanoNormal,
     absorcaoDanoAgravado,
     iniciativaBase,

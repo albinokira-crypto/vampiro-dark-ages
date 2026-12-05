@@ -151,6 +151,8 @@ export function calcularDetalhesAtalho(p: Personagem, atalho: AtalhoParadaDado):
   const statusCombate = calcularStatusCombate(p);
   const penalidadeArmadura = statusCombate.totalPenalidadeArmadura; // ex: -1, -2, ou 0
   const rapidezNivel = statusCombate.rapidezNivel;
+  const saqueRapidoNivel = statusCombate.saqueRapidoNivel;
+  const penalidadeIniciativa = statusCombate.penalidadeIniciativa;
 
   const getValorBase = (traco: string | undefined): number => {
     if (!traco || traco === 'nenhum') return 0;
@@ -215,6 +217,8 @@ export function calcularDetalhesAtalho(p: Personagem, atalho: AtalhoParadaDado):
   let bonusTotal = 0;
   const modsDesc: string[] = [];
 
+  const isIniciativa = atalho.id === 'iniciativa' || atalho.nome.toLowerCase().includes('iniciativa');
+
   // 1. DÉBITO DE ÔNUS POR EQUIPAMENTOS:
   // a) Penalidade da Armadura em testes que utilizam Destreza ou ações físicas de combate
   const usaDestreza =
@@ -236,7 +240,7 @@ export function calcularDetalhesAtalho(p: Personagem, atalho: AtalhoParadaDado):
     atalho.id === 'ataque_arma_branca' ||
     atalho.id === 'ataque_briga';
 
-  if ((usaDestreza || isAcaoFisica) && penalidadeArmadura < 0) {
+  if (!isIniciativa && (usaDestreza || isAcaoFisica) && penalidadeArmadura < 0) {
     onusTotal += penalidadeArmadura;
     modsDesc.push(`${penalidadeArmadura} armadura`);
   }
@@ -249,26 +253,24 @@ export function calcularDetalhesAtalho(p: Personagem, atalho: AtalhoParadaDado):
     atalho.traco1 === 'prontidao' ||
     atalho.traco2 === 'prontidao';
 
-  if (usaPercepcao && penalidadePercepcao < 0) {
+  if (!isIniciativa && usaPercepcao && penalidadePercepcao < 0) {
     onusTotal += penalidadePercepcao;
     modsDesc.push(`${penalidadePercepcao} elmo/armadura`);
   }
 
-  // 2. CÁLCULO DE BÔNUS:
-  // Se for atalho de Iniciativa:
-  const isIniciativa = atalho.id === 'iniciativa' || atalho.nome.toLowerCase().includes('iniciativa');
+  // 2. CÁLCULO DE INICIATIVA (Prontidão + Raciocínio + Rapidez + Saque Rápido + penalidade única sem duplicar):
   if (isIniciativa) {
-    if (rapidezNivel > 0) {
+    if (rapidezNivel > 0 && atalho.traco1 !== 'rapidez' && atalho.traco2 !== 'rapidez') {
       bonusTotal += rapidezNivel;
       modsDesc.push(`+${rapidezNivel} Rapidez`);
     }
-    if (!usaDestreza && !isAcaoFisica && penalidadeArmadura < 0) {
-      onusTotal += penalidadeArmadura;
-      modsDesc.push(`${penalidadeArmadura} armadura`);
+    if (saqueRapidoNivel > 0) {
+      bonusTotal += saqueRapidoNivel;
+      modsDesc.push(`+${saqueRapidoNivel} Saque Rápido`);
     }
-    if (!usaPercepcao && penalidadePercepcao < 0) {
-      onusTotal += penalidadePercepcao;
-      modsDesc.push(`${penalidadePercepcao} elmo`);
+    if (penalidadeIniciativa < 0) {
+      onusTotal += penalidadeIniciativa;
+      modsDesc.push(`${penalidadeIniciativa} armadura`);
     }
   }
 

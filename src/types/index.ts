@@ -109,6 +109,7 @@ export interface ConfiguracaoMesa {
   catalogoQualidadesDefeitos?: ModeloQualidadeDefeito[];
   catalogoLivro1eVersao?: number;
   tabelasTestes?: TabelaTeste[];
+  personagensSessaoIds?: string[];
 }
 
 export interface ModeloQualidadeDefeito {

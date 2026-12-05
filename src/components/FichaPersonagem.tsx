@@ -51,8 +51,6 @@ import {
   Pencil,
   Search,
   FileText,
-  Minus,
-  Award,
 } from 'lucide-react';
 import {
   getCatalogoQualidadesDefeitos,
@@ -60,7 +58,6 @@ import {
 } from '../data/qualidadesDefeitos1E';
 import { ModalConfigAtalhosPersonagem } from './ModalConfigAtalhosPersonagem';
 import { ModalExtratoGastosMestre } from './ModalExtratoGastosMestre';
-import { ModalAjustarXP } from './ModalAjustarXP';
 import { ModalAddHabilidadeSecundaria } from './ModalAddHabilidadeSecundaria';
 import { obterValoresIniciaisTraços } from '../data/calculosPontosBonus';
 import {
@@ -1028,7 +1025,6 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
   const deveDestacarBonus = isMestre || isEmCriacao;
   const valoresIniciais = useMemo(() => obterValoresIniciaisTraços(ficha, configMesa), [ficha, configMesa]);
   const [modalExtratoAberto, setModalExtratoAberto] = useState<boolean>(false);
-  const [modalAjustarXPAberto, setModalAjustarXPAberto] = useState<boolean>(false);
   const [modalAddHabSecundariaAberto, setModalAddHabSecundariaAberto] = useState<boolean>(false);
 
   const listaQD = ficha.qualidadesDefeitos || [];
@@ -2136,18 +2132,6 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                 <span className="text-xs font-mono font-bold text-[#d4af37]">
                   {ficha.xp?.atual || 0} pts
                 </span>
-                {podeEditar && (
-                  <button
-                    type="button"
-                    onClick={() => setModalAjustarXPAberto(true)}
-                    title="Ajustar, conceder ou corrigir pontos de experiência (XP)"
-                    className="flex items-center gap-1 ml-1 px-1.5 py-0.5 bg-[#251217] hover:bg-[#38181f] text-[#ded6cb] hover:text-[#d4af37] border border-[#542127] hover:border-[#8b0000] rounded-xs text-[10px] font-mono cursor-pointer transition-colors"
-                  >
-                    <Plus className="w-2.5 h-2.5 text-emerald-400" />
-                    <Minus className="w-2.5 h-2.5 text-rose-400" />
-                    <span>Ajustar</span>
-                  </button>
-                )}
                 {usuarioAtual.role === 'mestre' && ficha.criacao?.status !== 'em_criacao' && (
                   <button
                     type="button"
@@ -3699,21 +3683,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               {/* CONTROLE DE EXPERIÊNCIA (XP) */}
               <div className="bg-[#140e11] p-5 rounded-sm border border-[#2d1217] space-y-4">
                 <div className="flex items-center justify-between border-b border-[#3b181b] pb-2 flex-wrap gap-2">
-                  <div className="flex items-center gap-2">
+                  <div>
                     <h3 className="text-lg font-gothic font-bold text-[#d4af37] tracking-wider uppercase">
                       Controle de Experiência (XP)
                     </h3>
-                    {podeEditar && (
-                      <button
-                        type="button"
-                        onClick={() => setModalAjustarXPAberto(true)}
-                        className="flex items-center gap-1.5 px-2.5 py-1 bg-[#251217] hover:bg-[#3b1820] text-[#d4af37] border border-[#6b1e28] rounded-xs text-xs font-mono font-semibold cursor-pointer transition-colors"
-                        title="Ajustar ou corrigir pontos de experiência (XP)"
-                      >
-                        <Award className="w-3.5 h-3.5 text-[#d4af37]" />
-                        <span>Ajustar / Corrigir</span>
-                      </button>
-                    )}
+                    <span className="text-[11px] text-[#8e8273]">
+                      Somente leitura: a concessão e ajuste de XP é exclusiva do Mestre pelo botão &quot;Distribuir XP&quot;. O saldo é descontado automaticamente ao evoluir a ficha.
+                    </span>
                   </div>
                   <span className="text-xs text-[#ef4444] font-mono">
                     Total Acumulado: {Number(ficha.xp.atual) + Number(ficha.xp.totalGasto)} XP
@@ -3728,16 +3704,10 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                     <input
                       type="number"
                       min={0}
-                      disabled={!podeEditar}
+                      disabled
+                      readOnly
                       value={ficha.xp.atual}
-                      onChange={(e) => {
-                        const val = parseInt(e.target.value) || 0;
-                        updateFicha((prev) => ({
-                          ...prev,
-                          xp: { ...prev.xp, atual: val },
-                        }));
-                      }}
-                      className="w-full bg-[#100b0e] border border-[#522228] px-3 py-1.5 text-lg font-bold text-[#d4af37] rounded-xs focus:outline-none"
+                      className="w-full bg-[#100b0e] border border-[#522228] px-3 py-1.5 text-lg font-bold text-[#d4af37] rounded-xs focus:outline-none opacity-90 cursor-not-allowed"
                     />
                   </div>
                   <div className="bg-[#1c1216] p-3 rounded-sm border border-[#3b181b]">
@@ -3747,16 +3717,10 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                     <input
                       type="number"
                       min={0}
-                      disabled={!podeEditar}
+                      disabled
+                      readOnly
                       value={ficha.xp.totalGasto}
-                      onChange={(e) => {
-                        const val = parseInt(e.target.value) || 0;
-                        updateFicha((prev) => ({
-                          ...prev,
-                          xp: { ...prev.xp, totalGasto: val },
-                        }));
-                      }}
-                      className="w-full bg-[#100b0e] border border-[#522228] px-3 py-1.5 text-lg font-bold text-[#8e8273] rounded-xs focus:outline-none"
+                      className="w-full bg-[#100b0e] border border-[#522228] px-3 py-1.5 text-lg font-bold text-[#8e8273] rounded-xs focus:outline-none opacity-90 cursor-not-allowed"
                     />
                   </div>
                 </div>
@@ -3765,16 +3729,11 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   <InlineField
                     label="Histórico de Gastos e Ganhos de XP"
                     value={ficha.xp.historico}
-                    onChange={(val) =>
-                      updateFicha((prev) => ({
-                        ...prev,
-                        xp: { ...prev.xp, historico: val },
-                      }))
-                    }
+                    onChange={() => {}}
                     multiline
                     rows={4}
-                    placeholder="Ex: +3 XP pela sessão 1; -7 XP para aumentar Potência 2 para 3..."
-                    readonly={!podeEditar}
+                    placeholder="O histórico de sessões, missões e evolução de traços aparecerá aqui automaticamente."
+                    readonly
                   />
                 </div>
 
@@ -3926,7 +3885,10 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         <span className="text-xs text-[#a89f91] ml-0.5">+ 1d10</span>
                       </div>
                       <span className="text-[9px] text-[#8e8273]">
-                        Des + Rac {statusCombate.rapidezNivel > 0 ? `+ Rap ${statusCombate.rapidezNivel}` : ''}
+                        Pront + Rac
+                        {statusCombate.rapidezNivel > 0 ? ` + Rap ${statusCombate.rapidezNivel}` : ''}
+                        {statusCombate.saqueRapidoNivel > 0 ? ` + Saque ${statusCombate.saqueRapidoNivel}` : ''}
+                        {statusCombate.penalidadeIniciativa < 0 ? ` ${statusCombate.penalidadeIniciativa} arm.` : ''}
                       </span>
                     </div>
 
@@ -6252,22 +6214,6 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               onSalvar(atualizado);
             }
           } : undefined}
-        />
-      )}
-
-      {/* Modal de Ajuste de XP (Mestre ou Jogador dono da ficha) */}
-      {modalAjustarXPAberto && (
-        <ModalAjustarXP
-          ficha={ficha}
-          usuarioAtual={usuarioAtual}
-          onFechar={() => setModalAjustarXPAberto(false)}
-          onSalvar={(atualizada) => {
-            setFicha(atualizada);
-            onSalvar(atualizada);
-            setHasChanges(false);
-            setSucessoXP(`✓ Saldo de XP atualizado com sucesso! Novo saldo: ${atualizada.xp?.atual || 0} XP.`);
-            setTimeout(() => setSucessoXP(null), 4000);
-          }}
         />
       )}
 

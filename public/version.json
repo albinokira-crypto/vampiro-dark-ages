@@ -1,6 +1,6 @@
 {
-    "version": "v1.26.0",
-    "versionCode": 1260,
-    "updatedAt": "2026-12-03T16:43:00.000Z",
-    "changelog": "security: remoção da troca de identidade sem senha ao desconectar, remoção das contas demo Alucard/Julian e proteção de rotas de login/usuários"
+    "version": "v1.27.0",
+    "versionCode": 1270,
+    "updatedAt": "2026-12-05T01:30:00.000Z",
+    "changelog": "feat: botão Jogadores da Sessão agrupado por jogador, botão único Distribuir XP (Sessão pré-carregada com 2 + Missão), bloqueio manual de XP na ficha e correção de Iniciativa (Prontidão + Raciocínio + Rapidez + Saque Rápido)"
 }

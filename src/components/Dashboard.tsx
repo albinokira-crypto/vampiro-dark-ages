@@ -5,7 +5,6 @@ import {
   Skull,
   Trash2,
   ExternalLink,
-  Sparkles,
   RefreshCw,
   Flame,
   Zap,
@@ -16,6 +15,7 @@ import {
   FileText,
   BookOpen,
   Award,
+  Users,
 } from 'lucide-react';
 import { FotoPersonagem } from './FotoPersonagem';
 import { PainelAuditoriaMestre } from './PainelAuditoriaMestre';
@@ -27,6 +27,7 @@ import { ModalConfigAtalhosPersonagem } from './ModalConfigAtalhosPersonagem';
 import { ModalGeradorNpc } from './ModalGeradorNpc';
 import { ModalExtratoGastosMestre } from './ModalExtratoGastosMestre';
 import { ModalXpSessaoGeral } from './ModalXpSessaoGeral';
+import { ModalJogadoresSessao } from './ModalJogadoresSessao';
 import {
   calcularDetalhesAtalho,
   ATALHOS_CARD_PADRAO,
@@ -63,6 +64,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [personagemConfigurandoAtalhos, setPersonagemConfigurandoAtalhos] = useState<Personagem | null>(null);
   const [modalGeradorNpcAberto, setModalGeradorNpcAberto] = useState(false);
   const [modalXpGeralAberto, setModalXpGeralAberto] = useState(false);
+  const [modalJogadoresSessaoAberto, setModalJogadoresSessaoAberto] = useState(false);
   const [personagemExtrato, setPersonagemExtrato] = useState<Personagem | null>(null);
 
   const handleSalvarAtalhosPersonagem = async (novosAtalhos: AtalhoParadaDado[] | undefined) => {
@@ -158,6 +160,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const countNpcs = personagens.filter((p) => p.tipo === 'npc').length;
 
+  const idsJogadoresValidos = new Set(
+    personagens.filter((p) => p.tipo === 'jogador').map((p) => p.id)
+  );
+  const countPresentesSessao = (config.personagensSessaoIds || []).filter((id) =>
+    idsJogadoresValidos.has(id)
+  ).length;
+
   const filtrados = personagens
     .filter((p) => {
       // Regra de Sigilo Absoluto: Jogador NUNCA vê fichas ou NPCs criados pelo Mestre
@@ -241,15 +250,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <>
               <button
                 type="button"
-                onClick={() => onCriarNovo('npc')}
-                className="px-3 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs border border-[#78350f] bg-[#451a03] hover:bg-[#78350f] text-amber-200 transition-all flex items-center gap-1.5 cursor-pointer shadow-md touch-manipulation"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Novo NPC</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => setModalGeradorNpcAberto(true)}
                 className="px-3 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs border border-purple-700 bg-purple-950/90 hover:bg-purple-900 text-purple-100 transition-all flex items-center gap-1.5 cursor-pointer shadow-[0_0_12px_rgba(168,85,247,0.35)] touch-manipulation"
                 title="Gerar NPC completo automaticamente por Geração, Clã e Arquétipo (Exclusivo Mestre)"
@@ -260,12 +260,27 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
               <button
                 type="button"
+                onClick={() => setModalJogadoresSessaoAberto(true)}
+                className="px-3 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs border border-amber-700 bg-[#27180d] hover:bg-[#3d2514] text-amber-200 transition-all flex items-center gap-1.5 cursor-pointer shadow-[0_0_12px_rgba(212,175,55,0.25)] touch-manipulation"
+                title="Marcar jogadores e personagens presentes na sessão/missão"
+              >
+                <Users className="w-3.5 h-3.5 text-[#d4af37]" />
+                <span>Jogadores da Sessão</span>
+                {countPresentesSessao > 0 && (
+                  <span className="px-1.5 py-0.2 bg-[#d4af37] text-black rounded-full text-[10px] font-mono font-black">
+                    {countPresentesSessao}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setModalXpGeralAberto(true)}
                 className="px-3 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs border border-emerald-800 bg-emerald-950/90 hover:bg-emerald-900 text-emerald-100 transition-all flex items-center gap-1.5 cursor-pointer shadow-[0_0_12px_rgba(16,185,129,0.35)] touch-manipulation"
-                title="Distribuir ou corrigir XP da sessão geral para todos os jogadores"
+                title="Distribuir XP da Sessão e/ou XP da Missão para os jogadores marcados"
               >
                 <Award className="w-3.5 h-3.5 text-emerald-300" />
-                <span>XP da Sessão</span>
+                <span>Distribuir XP</span>
               </button>
             </>
           )}
@@ -496,10 +511,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
               {filtroTipo === 'npcs' && usuarioAtual.role === 'mestre' ? (
                 <button
                   type="button"
-                  onClick={() => onCriarNovo('npc')}
-                  className="px-5 py-2.5 bg-[#451a03] hover:bg-[#78350f] text-amber-200 font-gothic font-bold text-xs uppercase tracking-wider rounded-xs cursor-pointer shadow-lg touch-manipulation border border-[#78350f]"
+                  onClick={() => setModalGeradorNpcAberto(true)}
+                  className="px-5 py-2.5 bg-purple-950 hover:bg-purple-900 text-purple-100 font-gothic font-bold text-xs uppercase tracking-wider rounded-xs cursor-pointer shadow-lg touch-manipulation border border-purple-700"
                 >
-                  Criar Primeiro NPC
+                  Gerar Primeiro NPC
                 </button>
               ) : (
                 (filtroTipo === 'meus' || usuarioAtual.role === 'mestre') && (
@@ -827,14 +842,32 @@ export const Dashboard: React.FC<DashboardProps> = ({
         />
       )}
 
-      {/* Modal Conceder / Ajustar XP da Sessão Geral para Todos (Exclusivo Mestre) */}
+      {/* Modal Marcar Jogadores e Personagens Presentes na Sessão (Exclusivo Mestre) */}
+      {modalJogadoresSessaoAberto && usuarioAtual.role === 'mestre' && (
+        <ModalJogadoresSessao
+          usuarioAtual={usuarioAtual}
+          personagens={personagens}
+          config={config}
+          onFechar={() => setModalJogadoresSessaoAberto(false)}
+          onConfigAtualizada={(novaConfig) => {
+            setConfig(novaConfig);
+          }}
+        />
+      )}
+
+      {/* Modal Distribuir XP de Sessão e Missão (Exclusivo Mestre) */}
       {modalXpGeralAberto && usuarioAtual.role === 'mestre' && (
         <ModalXpSessaoGeral
           usuarioAtual={usuarioAtual}
           personagens={personagens}
+          config={config}
           onFechar={() => setModalXpGeralAberto(false)}
           onPersonagensAtualizados={(atualizados) => {
             setPersonagens(atualizados);
+          }}
+          onAbrirJogadoresSessao={() => {
+            setModalXpGeralAberto(false);
+            setModalJogadoresSessaoAberto(true);
           }}
         />
       )}

@@ -85,6 +85,7 @@ export const CONFIGURACAO_MESA_PADRAO: ConfiguracaoMesa = {
   catalogoQualidadesDefeitos: QUALIDADES_DEFEITOS_1E,
   catalogoLivro1eVersao: 2,
   tabelasTestes: TABELAS_TESTES_PADRAO_1E,
+  personagensSessaoIds: [],
 };
 
 export const NIVEIS_VITALIDADE_PADRAO: NivelVitalidade[] = [
@@ -644,6 +645,16 @@ export const storageService = {
     const config = this.getConfiguracaoMesa();
     config.tabelasTestes = tabelas;
     await this.salvarConfiguracaoMesa(config);
+  },
+
+  async salvarJogadoresSessao(personagensSessaoIds: string[]): Promise<ConfiguracaoMesa> {
+    const config = this.getConfiguracaoMesa();
+    const atualizado: ConfiguracaoMesa = {
+      ...config,
+      personagensSessaoIds: Array.from(new Set(personagensSessaoIds)),
+    };
+    await this.salvarConfiguracaoMesa(atualizado);
+    return atualizado;
   },
 
   // Usuários e Autenticação (sem armazenamento de lista multiusuário/contas demo em cache local)
