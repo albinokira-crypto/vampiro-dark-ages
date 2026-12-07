@@ -451,6 +451,20 @@ export function normalizarPersonagem(p: Personagem): Personagem {
     });
   }
 
+  // Integridade de Diablerie Ativa
+  if (copia.diablerieAtiva && typeof copia.diablerieAtiva === 'object') {
+    copia.diablerieAtiva = {
+      ...copia.diablerieAtiva,
+      atributos: copia.diablerieAtiva.atributos || {},
+      habilidades: copia.diablerieAtiva.habilidades || {},
+      disciplinas: Array.isArray(copia.diablerieAtiva.disciplinas)
+        ? copia.diablerieAtiva.disciplinas
+        : [],
+    };
+  } else if (copia.diablerieAtiva === null) {
+    delete copia.diablerieAtiva;
+  }
+
   return copia;
 }
 

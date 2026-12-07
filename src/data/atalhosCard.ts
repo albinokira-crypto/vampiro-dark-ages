@@ -2,6 +2,7 @@ import React from 'react';
 import type { Personagem, AtalhoParadaDado } from '../types';
 import { Swords, Zap, Flame, Shield, Footprints, Eye, Sparkles, Skull, Dices } from 'lucide-react';
 import { calcularStatusCombate } from './combate1E';
+import { aplicarTraçosEfetivosDiablerie } from './diablerie';
 
 export interface InfoTraco {
   label: string;
@@ -147,7 +148,8 @@ export interface DetalhesAtalho {
   textoExibicao: string;
 }
 
-export function calcularDetalhesAtalho(p: Personagem, atalho: AtalhoParadaDado): DetalhesAtalho {
+export function calcularDetalhesAtalho(pOriginal: Personagem, atalho: AtalhoParadaDado): DetalhesAtalho {
+  const p = aplicarTraçosEfetivosDiablerie(pOriginal);
   const statusCombate = calcularStatusCombate(p);
   const penalidadeArmadura = statusCombate.totalPenalidadeArmadura; // ex: -1, -2, ou 0
   const rapidezNivel = statusCombate.rapidezNivel;
@@ -307,8 +309,9 @@ export function calcularValorAtalho(p: Personagem, atalho: AtalhoParadaDado): nu
  * Se depender de uma habilidade ou disciplina que o personagem NÃO possui (0 pontos),
  * o atalho é ocultado do card.
  */
-export function podeExibirAtalho(p: Personagem, atalho: AtalhoParadaDado): boolean {
-  if (!p || !atalho) return false;
+export function podeExibirAtalho(pOriginal: Personagem, atalho: AtalhoParadaDado): boolean {
+  if (!pOriginal || !atalho) return false;
+  const p = aplicarTraçosEfetivosDiablerie(pOriginal);
 
   const checarTraco = (traco: string | undefined): boolean => {
     if (!traco || traco === 'nenhum' || traco === 'destreza_efetiva' || traco === 'absorcao' || traco === 'armadura') {

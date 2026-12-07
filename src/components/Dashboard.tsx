@@ -650,6 +650,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             Jogador:{' '}
                             <strong className="text-[#ded6cb]">{p.jogador || p.usuarioNome}</strong>
                           </p>
+                          {p.diablerieAtiva && (usuarioAtual.role === 'mestre' || p.usuarioId === usuarioAtual.id) && (
+                            <span className="inline-block mt-1 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase bg-purple-950/90 text-purple-200 border border-purple-500">
+                              🩸 Diablerie Ativa ({p.diablerieAtiva.alvoNome})
+                            </span>
+                          )}
                         </div>
                       </div>
 

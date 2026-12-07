@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "v1.27.1",
-    "versionCode":  1271,
-    "updatedAt":  "2026-12-07T16:57:44.403Z",
-    "changelog":  "feat: transicoes suaves aleatorias (baixo, esquerda e direita) em abas, paineis e formularios"
+    "version": "v1.28.0",
+    "versionCode": 1280,
+    "updatedAt": "2026-12-07T19:58:00.000Z",
+    "changelog": "feat: mecânica completa de Noite de Diablerie (bônus temporários em roxo + compra definitiva com XP pelo custo de Pontos Bônus) e opção NPC Diablerie no gerador"
 }

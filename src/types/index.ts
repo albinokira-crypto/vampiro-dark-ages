@@ -236,6 +236,20 @@ export interface Ritual {
   anotacoes: string;
 }
 
+export interface DiablerieAtiva {
+  alvoId?: string;
+  alvoNome: string;
+  alvoCla?: string;
+  alvoGeracao?: string;
+  ativadaEm: string;
+  ativadaPor: string;
+  reduziuGeracao?: boolean;
+  geracaoAnterior?: string;
+  atributos: Partial<Personagem['atributos']>;
+  habilidades: Partial<Personagem['habilidades']>;
+  disciplinas: { nome: string; nivel: number }[];
+}
+
 export interface Personagem {
   id: string;
   usuarioId: string;
@@ -353,6 +367,9 @@ export interface Personagem {
 
   // Atalhos Personalizados para o Card Resumido (se não definido, usa o da mesa)
   atalhosCard?: AtalhoParadaDado[];
+
+  // Diablerie Ativa (Noite da Diablerie: herança temporária de atributos, habilidades e disciplinas)
+  diablerieAtiva?: DiablerieAtiva | null;
 
   // SEÇÃO 2: EXPERIÊNCIA, COMBATE E LAÇOS
   xp: {

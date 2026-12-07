@@ -20,6 +20,7 @@ import { ARMAS_CATALOGO_1E, ARMADURAS_CATALOGO_1E } from '../data/combate1E';
 
 export type ArquetipoNpc =
   | 'aleatorio'
+  | 'npc_diablerie'
   | 'cavaleiro'
   | 'assassino'
   | 'nobre'
@@ -220,7 +221,7 @@ export const PATAMARES_GERACAO_1E: Record<number, InfoPatamarGeracao> = {
 };
 
 export const ARQUETIPOS_META: Record<
-  Exclude<ArquetipoNpc, 'aleatorio'>,
+  Exclude<ArquetipoNpc, 'aleatorio' | 'npc_diablerie'>,
   {
     label: string;
     conceito: string;
@@ -465,7 +466,7 @@ function embaralhar<T>(lista: T[]): T[] {
   return copia;
 }
 
-function escolherCaminhoCoerente(claNome: string, arquetipo: Exclude<ArquetipoNpc, 'aleatorio'>): string {
+function escolherCaminhoCoerente(claNome: string, arquetipo: Exclude<ArquetipoNpc, 'aleatorio' | 'npc_diablerie'>): string {
   const mapaCla: Record<string, string[]> = {
     Assamita: ['Caminho do Sangue'],
     Gangrel: ['Caminho da Besta'],
@@ -505,18 +506,34 @@ export function gerarNpcElaborado1E(
       ? CLAS_DARK_AGES_1E.find((c) => c.nome === req.cla) || escolher(CLAS_DARK_AGES_1E)
       : escolher(CLAS_DARK_AGES_1E);
 
-  // 2. Resolver Arquétipo
-  const todosArquetipos = Object.keys(ARQUETIPOS_META) as Exclude<ArquetipoNpc, 'aleatorio'>[];
-  const arquetipoKey: Exclude<ArquetipoNpc, 'aleatorio'> =
-    req.arquetipo === 'aleatorio' ? escolher(todosArquetipos) : req.arquetipo;
+  // 2. Resolver Arquétipo e Modo NPC Diablerie (tudo além de Geração e Clã fica aleatório)
+  const isNpcDiablerie = req.arquetipo === 'npc_diablerie';
+  const todosArquetipos = Object.keys(ARQUETIPOS_META) as Exclude<ArquetipoNpc, 'aleatorio' | 'npc_diablerie'>[];
+  const arquetipoKey: Exclude<ArquetipoNpc, 'aleatorio' | 'npc_diablerie'> =
+    req.arquetipo === 'aleatorio' || req.arquetipo === 'npc_diablerie'
+      ? escolher(todosArquetipos)
+      : req.arquetipo;
   const arq = ARQUETIPOS_META[arquetipoKey];
+
+  const focoEfetivo: RequisitosGeradorNpc['foco'] = isNpcDiablerie
+    ? escolher(['equilibrado', 'fisico', 'social', 'mental'])
+    : req.foco;
+  const incluirEquipEfetivo = isNpcDiablerie ? Math.random() < 0.7 : req.incluirEquipamento;
+  const incluirQDEfetivo = isNpcDiablerie ? Math.random() < 0.65 : req.incluirQualidadesDefeitos;
+  const incluirDiscExtrasEfetivo = isNpcDiablerie ? Math.random() < 0.75 : req.incluirDisciplinasExtras;
 
   // 3. Resolver Gênero e Origem Medieval
   const generoFinal: 'masculino' | 'feminino' =
-    req.genero === 'aleatorio' ? (Math.random() < 0.55 ? 'masculino' : 'feminino') : req.genero;
+    isNpcDiablerie || req.genero === 'aleatorio'
+      ? Math.random() < 0.55
+        ? 'masculino'
+        : 'feminino'
+      : req.genero;
   const todasOrigens = Object.keys(ORIGENS_DADOS) as Exclude<OrigemMedieval, 'aleatoria'>[];
   const origemKey: Exclude<OrigemMedieval, 'aleatoria'> =
-    req.origem === 'aleatoria'
+    isNpcDiablerie
+      ? escolher(todasOrigens)
+      : req.origem === 'aleatoria'
       ? claObj.nome === 'Assamita' || claObj.nome === 'Seguidores de Set'
         ? 'oriente_medio'
         : claObj.nome === 'Tzimisce'
@@ -530,7 +547,10 @@ export function gerarNpcElaborado1E(
     generoFinal === 'masculino' ? origemInfo.nomesMasc : origemInfo.nomesFem
   );
   const sobrenome = escolher(origemInfo.sobrenomes);
-  const nomeGerado = req.nomePersonalizado?.trim() || `${primeiroNome} ${sobrenome}`;
+  const nomeGerado =
+    !isNpcDiablerie && req.nomePersonalizado?.trim()
+      ? req.nomePersonalizado.trim()
+      : `${primeiroNome} ${sobrenome}`;
   const nomeSenhor = `${escolher(
     Math.random() < 0.5 ? origemInfo.nomesMasc : origemInfo.nomesFem
   )} ${escolher(origemInfo.sobrenomes)}`;
@@ -551,9 +571,9 @@ export function gerarNpcElaborado1E(
   };
 
   let ordemCat: ('fisicos' | 'sociais' | 'mentais')[] = [...arq.prioridadeAtributos];
-  if (req.foco === 'fisico') ordemCat = ['fisicos', 'mentais', 'sociais'];
-  if (req.foco === 'social') ordemCat = ['sociais', 'mentais', 'fisicos'];
-  if (req.foco === 'mental') ordemCat = ['mentais', 'sociais', 'fisicos'];
+  if (focoEfetivo === 'fisico') ordemCat = ['fisicos', 'mentais', 'sociais'];
+  if (focoEfetivo === 'social') ordemCat = ['sociais', 'mentais', 'fisicos'];
+  if (focoEfetivo === 'mental') ordemCat = ['mentais', 'sociais', 'fisicos'];
 
   const mapaGrupoAtrib: Record<'fisicos' | 'sociais' | 'mentais', (keyof Personagem['atributos'])[]> = {
     fisicos: ['forca', 'destreza', 'vigor'],
@@ -653,7 +673,7 @@ export function gerarNpcElaborado1E(
   let pontosDisc = Math.max(0, patamar.disciplinasPontos - 3);
 
   // Disciplinas fora de Clã se solicitado (e coerente com a idade/geração)
-  if (req.incluirDisciplinasExtras && pontosDisc > 2) {
+  if (incluirDiscExtrasEfetivo && pontosDisc > 2) {
     const qtdExtras =
       geracaoNum <= 5 ? 3 : geracaoNum <= 7 ? 2 : geracaoNum <= 9 ? 1 : 0;
     const candidatas = [
@@ -759,7 +779,7 @@ export function gerarNpcElaborado1E(
 
   // 10. Qualidades & Defeitos temáticos
   const qualidadesDefeitos: QualidadeDefeitoItem[] = [];
-  if (req.incluirQualidadesDefeitos) {
+  if (incluirQDEfetivo) {
     const qualidades = embaralhar(
       QUALIDADES_DEFEITOS_1E.filter((q) => q.tipo === 'qualidade' && q.pontos <= 3)
     );
@@ -794,7 +814,7 @@ export function gerarNpcElaborado1E(
   const armas: Arma[] = [];
   const armaduras: Armadura[] = [];
 
-  if (req.incluirEquipamento) {
+  if (incluirEquipEfetivo) {
     const armasDisp = catalogoArmas.length > 0 ? catalogoArmas : ARMAS_CATALOGO_1E;
     const armadurasDisp = catalogoArmaduras.length > 0 ? catalogoArmaduras : ARMADURAS_CATALOGO_1E;
 
@@ -921,7 +941,9 @@ export function gerarNpcElaborado1E(
 
   const objetivos = `Hoje, operando a partir de ${pronomeSeu} refúgio (${refugio}), ${nomeGerado} busca consolidar influência na crônica e ampliar o domínio de ${pronomeSeu} clã ${claObj.nome}. ${pronomeEle} observa atentamente as disputas no Elísio, mantendo lealdades calculadas enquanto prepara os próximos movimentos na Jyhad medieval.`;
 
-  const tituloJogador = req.tituloPersonalizado?.trim() || `${patamar.patamar} • ${arq.label}`;
+  const tituloJogador = isNpcDiablerie
+    ? `NPC Diablerie • ${patamar.patamar}`
+    : req.tituloPersonalizado?.trim() || `${patamar.patamar} • ${arq.label}`;
 
   const vitalidadeAjustada = ajustarVitalidadeCorpoGrande(
     NIVEIS_VITALIDADE_PADRAO.map((n) => ({ ...n })),
@@ -945,7 +967,7 @@ export function gerarNpcElaborado1E(
     natureza,
     geracao: infoGeracao.geracaoNome,
     refugio,
-    conceito: arq.conceito,
+    conceito: isNpcDiablerie ? `NPC Diablerie (${arq.conceito})` : arq.conceito,
     senhor: nomeSenhor,
     criacao: {
       status: 'finalizada',

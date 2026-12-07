@@ -52,6 +52,8 @@ import {
   Pencil,
   Search,
   FileText,
+  Skull,
+  ShoppingBag,
 } from 'lucide-react';
 import {
   getCatalogoQualidadesDefeitos,
@@ -60,6 +62,12 @@ import {
 import { ModalConfigAtalhosPersonagem } from './ModalConfigAtalhosPersonagem';
 import { ModalExtratoGastosMestre } from './ModalExtratoGastosMestre';
 import { ModalAddHabilidadeSecundaria } from './ModalAddHabilidadeSecundaria';
+import { ModalAtivarDiablerieMestre } from './ModalAtivarDiablerieMestre';
+import { ModalAbsorverDiablerieXP } from './ModalAbsorverDiablerieXP';
+import {
+  aplicarReducaoGeracaoDiablerie,
+  getDisciplinasExibidasDiablerie,
+} from '../data/diablerie';
 import { obterValoresIniciaisTraços } from '../data/calculosPontosBonus';
 import {
   calcularStatusCombate,
@@ -1027,6 +1035,124 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
   const valoresIniciais = useMemo(() => obterValoresIniciaisTraços(ficha, configMesa), [ficha, configMesa]);
   const [modalExtratoAberto, setModalExtratoAberto] = useState<boolean>(false);
   const [modalAddHabSecundariaAberto, setModalAddHabSecundariaAberto] = useState<boolean>(false);
+  const [modalDiablerieMestreAberto, setModalDiablerieMestreAberto] = useState<boolean>(false);
+  const [modalAbsorverDiablerieAberto, setModalAbsorverDiablerieAberto] = useState<boolean>(false);
+
+  const disciplinasExibidas = useMemo(() => getDisciplinasExibidasDiablerie(ficha), [ficha]);
+
+  const getDiabAtribProps = (chave: keyof Personagem['atributos']) => {
+    const perm = Number(ficha.atributos?.[chave]) || 0;
+    const alvo = Number(ficha.diablerieAtiva?.atributos?.[chave]) || 0;
+    const maxEfetivo = Math.max(maxBolinhasTraço, perm, alvo);
+    if (ficha.diablerieAtiva && alvo > perm) {
+      return {
+        valorTemporario: alvo,
+        max: maxEfetivo,
+        onClickTemporario: () => setModalAbsorverDiablerieAberto(true),
+      };
+    }
+    return { max: maxEfetivo };
+  };
+
+  const getDiabHabProps = (chave: string) => {
+    const perm = Number((ficha.habilidades as Record<string, number>)?.[chave]) || 0;
+    const alvo = Number((ficha.diablerieAtiva?.habilidades as Record<string, number> | undefined)?.[chave]) || 0;
+    const maxEfetivo = Math.max(maxBolinhasTraço, perm, alvo);
+    if (ficha.diablerieAtiva && alvo > perm) {
+      return {
+        valorTemporario: alvo,
+        max: maxEfetivo,
+        onClickTemporario: () => setModalAbsorverDiablerieAberto(true),
+      };
+    }
+    return { max: maxEfetivo };
+  };
+
+  const handleAtivarDiablerie = (
+    diab: NonNullable<Personagem['diablerieAtiva']>,
+    reduzirGeracao: boolean
+  ) => {
+    if (!isMestre) return;
+    const agora = new Date();
+    const hora = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    let atualizada: Personagem = reduzirGeracao
+      ? aplicarReducaoGeracaoDiablerie(ficha)
+      : { ...ficha };
+
+    const notaGeracao =
+      reduzirGeracao && atualizada.geracao !== ficha.geracao
+        ? ` (Geração: ${ficha.geracao} → ${atualizada.geracao})`
+        : '';
+    const linhaLog = `🩸 Noite de Diablerie Ativada: Alvo ${diab.alvoNome}${notaGeracao} (${hora} por Mestre ${usuarioAtual.nome})`;
+
+    atualizada = {
+      ...atualizada,
+      diablerieAtiva: diab,
+      xp: {
+        ...atualizada.xp,
+        historico: linhaLog + (atualizada.xp?.historico ? '\n' + atualizada.xp.historico : ''),
+      },
+      updatedAt: agora.toISOString(),
+    };
+
+    setFicha(atualizada);
+    onSalvar(atualizada);
+    setHasChanges(false);
+    setModalDiablerieMestreAberto(false);
+    setSucessoXP(`🩸 Noite de Diablerie ativada contra "${diab.alvoNome}"! Bônus temporários ativos em roxo.`);
+    setTimeout(() => setSucessoXP(null), 5000);
+
+    storageService.registrarLogAlteracao({
+      personagemId: atualizada.id,
+      personagemNome: atualizada.nome,
+      jogadorNome: atualizada.jogador || usuarioAtual.nome,
+      tipo: 'geral',
+      descricao: `Noite de Diablerie ativada: ${atualizada.nome} absorveu ${diab.alvoNome}${notaGeracao}`,
+      detalhes: `Ativado por Mestre ${usuarioAtual.nome}`,
+    });
+  };
+
+  const handleEncerrarDiablerie = () => {
+    if (!isMestre || !ficha.diablerieAtiva) return;
+    const alvoNome = ficha.diablerieAtiva.alvoNome;
+    if (
+      !confirm(
+        `Encerrar a Noite de Diablerie de "${ficha.nome}" (vítima: ${alvoNome})?\n\nOs bônus temporários herdados por uma noite serão removidos, mantendo definitivamente apenas o que foi comprado com XP.`
+      )
+    ) {
+      return;
+    }
+
+    const agora = new Date();
+    const hora = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const linhaLog = `☀️ Fim da Noite de Diablerie (${alvoNome}) às ${hora} por Mestre ${usuarioAtual.nome}`;
+
+    const atualizada: Personagem = {
+      ...ficha,
+      diablerieAtiva: undefined,
+      xp: {
+        ...ficha.xp,
+        historico: linhaLog + (ficha.xp?.historico ? '\n' + ficha.xp.historico : ''),
+      },
+      updatedAt: agora.toISOString(),
+    };
+
+    setFicha(atualizada);
+    onSalvar(atualizada);
+    setHasChanges(false);
+    setModalAbsorverDiablerieAberto(false);
+    setSucessoXP('☀️ Noite de Diablerie encerrada. Os traços permanentes comprados com XP foram preservados.');
+    setTimeout(() => setSucessoXP(null), 5000);
+
+    storageService.registrarLogAlteracao({
+      personagemId: atualizada.id,
+      personagemNome: atualizada.nome,
+      jogadorNome: atualizada.jogador || usuarioAtual.nome,
+      tipo: 'geral',
+      descricao: `Noite de Diablerie encerrada para ${atualizada.nome} (Alvo: ${alvoNome})`,
+      detalhes: `Encerrado por Mestre ${usuarioAtual.nome}`,
+    });
+  };
 
   const listaQD = ficha.qualidadesDefeitos || [];
   const qualidadesEscolhidas = listaQD.filter((q) => q.tipo === 'qualidade');
@@ -2189,6 +2315,31 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                 )
               )}
 
+              {/* Controle Exclusivo do Mestre: Ativar / Encerrar Noite de Diablerie */}
+              {usuarioAtual.role === 'mestre' && (
+                ficha.diablerieAtiva ? (
+                  <button
+                    type="button"
+                    onClick={handleEncerrarDiablerie}
+                    title="Encerrar Noite de Diablerie (remove bônus temporários e mantém compras de XP)"
+                    className="px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider text-purple-200 bg-purple-950 hover:bg-purple-900 border border-purple-500 flex items-center gap-1.5 cursor-pointer transition-all shadow-[0_0_10px_rgba(168,85,247,0.35)]"
+                  >
+                    <Skull className="w-3.5 h-3.5 text-purple-300" />
+                    <span>Encerrar Diablerie</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setModalDiablerieMestreAberto(true)}
+                    title="Ativar Noite de Diablerie nesta ficha (Exclusivo Mestre)"
+                    className="px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider text-purple-200 bg-[#23102b] hover:bg-purple-900 border border-purple-700/80 flex items-center gap-1.5 cursor-pointer transition-all shadow-sm"
+                  >
+                    <Skull className="w-3.5 h-3.5 text-purple-400" />
+                    <span>Diablerie</span>
+                  </button>
+                )
+              )}
+
               <button
                 type="button"
                 onClick={handleAbrirModalHistoria}
@@ -2212,6 +2363,50 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
           )}
         </div>
       </div>
+
+      {/* Banner da Noite de Diablerie Ativa */}
+      {ficha.diablerieAtiva && (
+        <div className="max-w-4xl mx-auto px-4 mt-3 animate-fadeIn">
+          <div className="bg-gradient-to-r from-[#1f0d2b] via-[#2b1033] to-[#1f0d2b] border border-purple-500/80 text-purple-100 px-4 py-3 rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_0_20px_rgba(168,85,247,0.28)]">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Skull className="w-4 h-4 text-purple-300 shrink-0" />
+                <span className="text-xs font-gothic font-bold uppercase tracking-wider text-purple-200">
+                  Noite de Diablerie Ativa
+                </span>
+                <span className="text-[11px] bg-purple-900/70 border border-purple-600/80 px-2 py-0.5 rounded-xs text-white font-semibold">
+                  Vítima: {ficha.diablerieAtiva.alvoNome}
+                  {ficha.diablerieAtiva.alvoCla ? ` (${ficha.diablerieAtiva.alvoCla}` : ''}
+                  {ficha.diablerieAtiva.alvoGeracao ? ` • ${ficha.diablerieAtiva.alvoGeracao})` : ficha.diablerieAtiva.alvoCla ? ')' : ''}
+                </span>
+              </div>
+              <p className="text-[11px] text-purple-200/90 leading-snug">
+                Atributos, Habilidades e Disciplinas do alvo estão ativos durante esta noite (pontos temporários em <strong>roxo</strong>). Você pode comprar em definitivo o que quiser da ficha do alvo usando seu XP pela regra de Pontos Bônus.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setModalAbsorverDiablerieAberto(true)}
+                className="px-3 py-1.5 bg-purple-700 hover:bg-purple-600 border border-purple-400 text-white text-xs font-gothic font-bold uppercase tracking-wider rounded-xs flex items-center gap-1.5 cursor-pointer shadow-md"
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                <span>Absorver com XP</span>
+              </button>
+              {usuarioAtual.role === 'mestre' && (
+                <button
+                  type="button"
+                  onClick={handleEncerrarDiablerie}
+                  className="px-3 py-1.5 bg-[#180c1c] hover:bg-red-950 border border-purple-700/80 hover:border-red-600 text-purple-200 hover:text-red-200 text-xs font-semibold rounded-xs cursor-pointer"
+                >
+                  Encerrar Noite
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Alertas Flutuantes de Compra e Erro de XP */}
       {avisoXP && (
@@ -2480,7 +2675,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         valor={ficha.atributos.forca}
                         valorInicial={valoresIniciais.getAtributo('forca')}
                         destacarBonus={deveDestacarBonus}
-                        max={maxBolinhasTraço}
+                        {...getDiabAtribProps('forca')}
                         min={1}
                         onChange={(v) => handleAtributoChange('forca', v)}
                         readonly={!podeEditar}
@@ -2502,7 +2697,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         valor={ficha.atributos.destreza}
                         valorInicial={valoresIniciais.getAtributo('destreza')}
                         destacarBonus={deveDestacarBonus}
-                        max={maxBolinhasTraço}
+                        {...getDiabAtribProps('destreza')}
                         min={1}
                         onChange={(v) => handleAtributoChange('destreza', v)}
                         readonly={!podeEditar}
@@ -2524,7 +2719,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         valor={ficha.atributos.vigor}
                         valorInicial={valoresIniciais.getAtributo('vigor')}
                         destacarBonus={deveDestacarBonus}
-                        max={maxBolinhasTraço}
+                        {...getDiabAtribProps('vigor')}
                         min={1}
                         onChange={(v) => handleAtributoChange('vigor', v)}
                         readonly={!podeEditar}
@@ -2546,7 +2741,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         valor={ficha.atributos.carisma}
                         valorInicial={valoresIniciais.getAtributo('carisma')}
                         destacarBonus={deveDestacarBonus}
-                        max={maxBolinhasTraço}
+                        {...getDiabAtribProps('carisma')}
                         min={1}
                         onChange={(v) => handleAtributoChange('carisma', v)}
                         readonly={!podeEditar}
@@ -2558,7 +2753,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         valor={ficha.atributos.manipulacao}
                         valorInicial={valoresIniciais.getAtributo('manipulacao')}
                         destacarBonus={deveDestacarBonus}
-                        max={maxBolinhasTraço}
+                        {...getDiabAtribProps('manipulacao')}
                         min={1}
                         onChange={(v) => handleAtributoChange('manipulacao', v)}
                         readonly={!podeEditar}
@@ -2570,7 +2765,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         valor={ficha.atributos.aparencia}
                         valorInicial={valoresIniciais.getAtributo('aparencia')}
                         destacarBonus={deveDestacarBonus}
-                        max={maxBolinhasTraço}
+                        {...getDiabAtribProps('aparencia')}
                         min={0}
                         onChange={(v) => handleAtributoChange('aparencia', v)}
                         readonly={!podeEditar}
@@ -2602,7 +2797,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         valor={ficha.atributos.percepcao}
                         valorInicial={valoresIniciais.getAtributo('percepcao')}
                         destacarBonus={deveDestacarBonus}
-                        max={maxBolinhasTraço}
+                        {...getDiabAtribProps('percepcao')}
                         min={1}
                         onChange={(v) => handleAtributoChange('percepcao', v)}
                         readonly={!podeEditar}
@@ -2614,7 +2809,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         valor={ficha.atributos.inteligencia}
                         valorInicial={valoresIniciais.getAtributo('inteligencia')}
                         destacarBonus={deveDestacarBonus}
-                        max={maxBolinhasTraço}
+                        {...getDiabAtribProps('inteligencia')}
                         min={1}
                         onChange={(v) => handleAtributoChange('inteligencia', v)}
                         readonly={!podeEditar}
@@ -2626,7 +2821,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         valor={ficha.atributos.raciocinio}
                         valorInicial={valoresIniciais.getAtributo('raciocinio')}
                         destacarBonus={deveDestacarBonus}
-                        max={maxBolinhasTraço}
+                        {...getDiabAtribProps('raciocinio')}
                         min={1}
                         onChange={(v) => handleAtributoChange('raciocinio', v)}
                         readonly={!podeEditar}
@@ -2682,7 +2877,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                           valor={ficha.habilidades[chave] ?? 0}
                           valorInicial={valoresIniciais.getHabilidade(chave)}
                           destacarBonus={deveDestacarBonus}
-                          max={maxBolinhasTraço}
+                          {...getDiabHabProps(chave)}
                           min={0}
                           tamanho="sm"
                           onChange={(v) => handleHabilidadeChange(chave, v)}
@@ -2720,7 +2915,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                           valor={ficha.habilidades[chave] ?? 0}
                           valorInicial={valoresIniciais.getHabilidade(chave)}
                           destacarBonus={deveDestacarBonus}
-                          max={maxBolinhasTraço}
+                          {...getDiabHabProps(chave)}
                           min={0}
                           tamanho="sm"
                           onChange={(v) => handleHabilidadeChange(chave, v)}
@@ -2758,7 +2953,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                           valor={ficha.habilidades[chave] ?? 0}
                           valorInicial={valoresIniciais.getHabilidade(chave)}
                           destacarBonus={deveDestacarBonus}
-                          max={maxBolinhasTraço}
+                          {...getDiabHabProps(chave)}
                           min={0}
                           tamanho="sm"
                           onChange={(v) => handleHabilidadeChange(chave, v)}
@@ -2988,13 +3183,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         </button>
                       )}
                     </div>
-                    {ficha.disciplinas.length === 0 ? (
+                    {disciplinasExibidas.length === 0 ? (
                       <p className="text-xs text-[#706456] italic">
                         Nenhuma disciplina registrada. Escolha um Clã para adicionar as disciplinas canônicas automaticamente.
                       </p>
                     ) : (
                       <div className="space-y-2">
-                        {ficha.disciplinas.map((disc) => {
+                        {disciplinasExibidas.map((disc) => {
                           const claEncontrado = CLAS_DARK_AGES_1E.find(
                             (c) => c.nome.toLowerCase() === (ficha.cla || '').toLowerCase()
                           );
@@ -3004,48 +3199,82 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                               claEncontrado.disciplinas.some(
                                 (cd) => cd.toLowerCase() === disc.nome.toLowerCase()
                               ));
+                          const maxDiscEfetivo = Math.max(maxBolinhasTraço, disc.nivelEfetivo);
 
                           return (
                             <div key={disc.id} className="flex items-center justify-between gap-2">
-                              <div className="flex-1 flex items-center gap-2">
-                                <span
-                                  className={`px-1.5 py-0.5 text-[9px] uppercase font-bold rounded-xs shrink-0 ${
-                                    isClan
-                                      ? 'text-[#d4af37] bg-[#2b1016] border border-[#5a1e26]'
-                                      : 'text-[#8e8273] bg-[#1b1216] border border-[#3b181b]'
-                                  }`}
-                                >
-                                  {isClan ? 'Clã' : 'Outra'}
-                                </span>
-                                <div className="flex-1">
-                                  <InlineField
-                                    value={disc.nome}
-                                    onChange={(val) => handleEditarDisciplina(disc.id, 'nome', val)}
-                                    readonly={!podeEditar}
-                                    placeholder="Nome da Disciplina"
-                                  />
+                              <div className="flex-1 flex items-center gap-2 min-w-0">
+                                {disc.isTemporaria ? (
+                                  <span className="px-1.5 py-0.5 text-[9px] uppercase font-bold rounded-xs shrink-0 text-purple-200 bg-purple-950 border border-purple-600">
+                                    🩸 Diablerie
+                                  </span>
+                                ) : (
+                                  <span
+                                    className={`px-1.5 py-0.5 text-[9px] uppercase font-bold rounded-xs shrink-0 ${
+                                      isClan
+                                        ? 'text-[#d4af37] bg-[#2b1016] border border-[#5a1e26]'
+                                        : 'text-[#8e8273] bg-[#1b1216] border border-[#3b181b]'
+                                    }`}
+                                  >
+                                    {isClan ? 'Clã' : 'Outra'}
+                                  </span>
+                                )}
+                                <div className="flex-1 min-w-0">
+                                  {disc.isTemporaria ? (
+                                    <span className="text-xs font-semibold text-purple-200 truncate block">
+                                      {disc.nome}
+                                    </span>
+                                  ) : (
+                                    <InlineField
+                                      value={disc.nome}
+                                      onChange={(val) => handleEditarDisciplina(disc.id, 'nome', val)}
+                                      readonly={!podeEditar}
+                                      placeholder="Nome da Disciplina"
+                                    />
+                                  )}
                                 </div>
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <Bolinhas
                                   valor={disc.nivel}
+                                  valorTemporario={disc.temBonusDiablerie ? disc.nivelEfetivo : undefined}
                                   valorInicial={valoresIniciais.getDisciplina(disc.id || disc.nome)}
                                   destacarBonus={deveDestacarBonus}
-                                  max={maxBolinhasTraço}
+                                  max={maxDiscEfetivo}
                                   min={0}
                                   tamanho="sm"
-                                  onChange={(v) => handleEditarDisciplina(disc.id, 'nivel', v)}
-                                  readonly={!podeEditar}
+                                  onChange={
+                                    disc.isTemporaria
+                                      ? undefined
+                                      : (v) => handleEditarDisciplina(disc.id, 'nivel', v)
+                                  }
+                                  onClickTemporario={
+                                    ficha.diablerieAtiva
+                                      ? () => setModalAbsorverDiablerieAberto(true)
+                                      : undefined
+                                  }
+                                  readonly={disc.isTemporaria || !podeEditar}
                                 />
-                                {podeEditar && (
+                                {disc.isTemporaria ? (
                                   <button
                                     type="button"
-                                    onClick={() => handleRemoverDisciplina(disc.id)}
-                                    className="text-[#8e8273] hover:text-[#ef4444] transition-colors p-0.5 cursor-pointer"
-                                    title="Remover Disciplina"
+                                    onClick={() => setModalAbsorverDiablerieAberto(true)}
+                                    className="px-1.5 py-0.5 bg-purple-900/80 hover:bg-purple-800 border border-purple-500 text-purple-100 rounded-xs text-[9px] font-bold uppercase cursor-pointer"
+                                    title="Comprar esta disciplina permanentemente com XP (regra Pontos Bônus)"
                                   >
-                                    <Trash2 className="w-3.5 h-3.5" />
+                                    XP
                                   </button>
+                                ) : (
+                                  podeEditar && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoverDisciplina(disc.id)}
+                                      className="text-[#8e8273] hover:text-[#ef4444] transition-colors p-0.5 cursor-pointer"
+                                      title="Remover Disciplina"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )
                                 )}
                               </div>
                             </div>
@@ -3105,7 +3334,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                                   valor={ant.nivel}
                                   valorInicial={valoresIniciais.getAntecedente(ant.id || ant.nome)}
                                   destacarBonus={deveDestacarBonus}
-                                  max={ehGeracao ? (isNpc ? 9 : 5) : maxBolinhasTraço}
+                                  max={ehGeracao ? Math.max(isNpc ? 9 : 5, ant.nivel) : maxBolinhasTraço}
                                   min={1}
                                   tamanho="sm"
                                   onChange={(v) => handleEditarAntecedente(ant.id, 'nivel', v)}
@@ -6234,6 +6463,30 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
           modoEdicaoLivre={modoEdicaoLivre}
           onFechar={() => setModalAddHabSecundariaAberto(false)}
           onAdicionar={handleAdicionarHabilidadeSecundaria}
+        />
+      )}
+
+      {/* Modal Ativar Noite de Diablerie (Exclusivo Mestre) */}
+      {modalDiablerieMestreAberto && isMestre && (
+        <ModalAtivarDiablerieMestre
+          ficha={ficha}
+          usuarioAtual={usuarioAtual}
+          onFechar={() => setModalDiablerieMestreAberto(false)}
+          onAtivar={handleAtivarDiablerie}
+        />
+      )}
+
+      {/* Modal Absorver Traços do Alvo com XP (Regra Pontos Bônus) */}
+      {modalAbsorverDiablerieAberto && ficha.diablerieAtiva && (
+        <ModalAbsorverDiablerieXP
+          ficha={ficha}
+          usuarioAtual={usuarioAtual}
+          onFechar={() => setModalAbsorverDiablerieAberto(false)}
+          onAtualizarFicha={(atualizada) => {
+            setFicha(atualizada);
+            onSalvar(atualizada);
+            setHasChanges(false);
+          }}
         />
       )}
     </div>

@@ -4,6 +4,7 @@
  */
 
 import type { Arma, Personagem } from '../types';
+import { aplicarTraçosEfetivosDiablerie } from './diablerie';
 
 export interface ModeloArma1E {
   nome: string;
@@ -522,13 +523,14 @@ export function calcularStatusCombate(ficha: Personagem): {
   iniciativaBase: number;
   esquivaEfetiva: number;
 } {
-  const armaduras = ficha.armaduras || [];
+  const fichaEfetiva = aplicarTraçosEfetivosDiablerie(ficha);
+  const armaduras = fichaEfetiva.armaduras || [];
   // Armaduras ativas (por padrão todas que não tiverem equipada === false)
   const armadurasEquipadas = armaduras.filter(
     (a) => (a as any).equipada !== false
   );
 
-  const forcaBase = ficha.atributos.forca || 1;
+  const forcaBase = fichaEfetiva.atributos.forca || 1;
   let totalClasseArmadura = 0;
   let totalPenalidadeArmadura = 0;
   let totalPenalidadePercepcao = 0;
@@ -546,14 +548,14 @@ export function calcularStatusCombate(ficha: Personagem): {
     }
   }
 
-  const destrezaBase = ficha.atributos.destreza || 1;
+  const destrezaBase = fichaEfetiva.atributos.destreza || 1;
   const destrezaEfetiva = Math.max(1, destrezaBase + totalPenalidadeArmadura);
-  const percepcaoBase = ficha.atributos.percepcao || 1;
+  const percepcaoBase = fichaEfetiva.atributos.percepcao || 1;
   const percepcaoEfetiva = Math.max(1, percepcaoBase + totalPenalidadePercepcao);
-  const vigorBase = ficha.atributos.vigor || 1;
+  const vigorBase = fichaEfetiva.atributos.vigor || 1;
 
   // Disciplinas Físicas (soma todos os níveis se houver mais de uma entrada, mantendo o padrão 1 ponto/nível)
-  const disc = ficha.disciplinas || [];
+  const disc = fichaEfetiva.disciplinas || [];
   const fortitudeNivel =
     disc.find((d) => d.nome.toLowerCase().includes('fortitude'))?.nivel || 0;
   const potenciaNivel =
@@ -567,7 +569,7 @@ export function calcularStatusCombate(ficha: Personagem): {
     .reduce((acc, d) => acc + (Number(d.nivel) || 0), 0);
 
   // Habilidade Secundária: Saque Rápido (soma nível integral na Iniciativa)
-  const saqueRapidoNivel = (ficha.habilidadesSecundarias || [])
+  const saqueRapidoNivel = (fichaEfetiva.habilidadesSecundarias || [])
     .filter((h) =>
       (h.nome || '')
         .toLowerCase()
@@ -585,11 +587,11 @@ export function calcularStatusCombate(ficha: Personagem): {
 
   // Esquiva com destreza penalizada pela armadura
   const esquivaEfetiva =
-    destrezaEfetiva + (ficha.habilidades?.esquiva || 0);
+    destrezaEfetiva + (fichaEfetiva.habilidades?.esquiva || 0);
 
   // Iniciativa: Prontidão + Raciocínio + Rapidez + Saque Rápido + penalidade única (sem duplicar)
-  const prontidaoBase = ficha.habilidades?.prontidao || 0;
-  const raciocinio = ficha.atributos.raciocinio || 1;
+  const prontidaoBase = fichaEfetiva.habilidades?.prontidao || 0;
+  const raciocinio = fichaEfetiva.atributos.raciocinio || 1;
   const penalidadeIniciativa = Math.min(totalPenalidadeArmadura, totalPenalidadePercepcao);
   const iniciativaBase = Math.max(
     1,

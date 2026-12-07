@@ -54,6 +54,7 @@ export const ModalGeradorNpc: React.FC<ModalGeradorNpcProps> = ({
   const [salvando, setSalvando] = useState(false);
 
   const patamarAtual = PATAMARES_GERACAO_1E[req.geracaoNum] || PATAMARES_GERACAO_1E[8];
+  const isModoDiablerie = req.arquetipo === 'npc_diablerie';
 
   const handleGerarPrevia = () => {
     const armasCat = storageService.getCatalogoArmas();
@@ -215,13 +216,27 @@ export const ModalGeradorNpc: React.FC<ModalGeradorNpcProps> = ({
                     </label>
                     <select
                       value={req.arquetipo}
-                      onChange={(e) =>
-                        setReq({ ...req, arquetipo: e.target.value as ArquetipoNpc })
-                      }
+                      onChange={(e) => {
+                        const novoArq = e.target.value as ArquetipoNpc;
+                        if (novoArq === 'npc_diablerie') {
+                          setReq({
+                            ...req,
+                            arquetipo: novoArq,
+                            foco: 'equilibrado',
+                            origem: 'aleatoria',
+                            genero: 'aleatorio',
+                            nomePersonalizado: '',
+                            tituloPersonalizado: '',
+                          });
+                        } else {
+                          setReq({ ...req, arquetipo: novoArq });
+                        }
+                      }}
                       className="w-full bg-[#100a0d] border border-[#3b181b] focus:border-[#d4af37] px-2.5 py-2 text-xs text-white rounded-xs focus:outline-none"
                     >
                       <option value="aleatorio">🎲 Aleatório</option>
-                      {(Object.keys(ARQUETIPOS_META) as Exclude<ArquetipoNpc, 'aleatorio'>[]).map(
+                      <option value="npc_diablerie">🩸 NPC Diablerie (Somente Geração &amp; Clã)</option>
+                      {(Object.keys(ARQUETIPOS_META) as Exclude<ArquetipoNpc, 'aleatorio' | 'npc_diablerie'>[]).map(
                         (k) => (
                           <option key={k} value={k}>
                             {ARQUETIPOS_META[k].label}
@@ -238,15 +253,18 @@ export const ModalGeradorNpc: React.FC<ModalGeradorNpcProps> = ({
                     </label>
                     <select
                       value={req.foco}
+                      disabled={isModoDiablerie}
                       onChange={(e) =>
                         setReq({
                           ...req,
                           foco: e.target.value as RequisitosGeradorNpc['foco'],
                         })
                       }
-                      className="w-full bg-[#100a0d] border border-[#3b181b] focus:border-[#d4af37] px-2.5 py-2 text-xs text-white rounded-xs focus:outline-none"
+                      className="w-full bg-[#100a0d] border border-[#3b181b] focus:border-[#d4af37] disabled:opacity-45 disabled:cursor-not-allowed px-2.5 py-2 text-xs text-white rounded-xs focus:outline-none"
                     >
-                      <option value="equilibrado">Automático pelo Arquétipo</option>
+                      <option value="equilibrado">
+                        {isModoDiablerie ? '🎲 Aleatório Automático (Diablerie)' : 'Automático pelo Arquétipo'}
+                      </option>
                       <option value="fisico">⚔️ Físico (Combate &amp; Resistência)</option>
                       <option value="social">👑 Social (Corte &amp; Manipulação)</option>
                       <option value="mental">📜 Mental (Estratégia &amp; Ocultismo)</option>
@@ -260,12 +278,15 @@ export const ModalGeradorNpc: React.FC<ModalGeradorNpcProps> = ({
                     </label>
                     <select
                       value={req.origem}
+                      disabled={isModoDiablerie}
                       onChange={(e) =>
                         setReq({ ...req, origem: e.target.value as OrigemMedieval })
                       }
-                      className="w-full bg-[#100a0d] border border-[#3b181b] focus:border-[#d4af37] px-2.5 py-2 text-xs text-white rounded-xs focus:outline-none"
+                      className="w-full bg-[#100a0d] border border-[#3b181b] focus:border-[#d4af37] disabled:opacity-45 disabled:cursor-not-allowed px-2.5 py-2 text-xs text-white rounded-xs focus:outline-none"
                     >
-                      <option value="aleatoria">🎲 Aleatória / Coerente com o Clã</option>
+                      <option value="aleatoria">
+                        {isModoDiablerie ? '🎲 Aleatória Automática (Diablerie)' : '🎲 Aleatória / Coerente com o Clã'}
+                      </option>
                       <option value="franca">Reino da França</option>
                       <option value="germania">Sacro Império (Germânia)</option>
                       <option value="italia">Estados Italianos</option>
@@ -284,15 +305,18 @@ export const ModalGeradorNpc: React.FC<ModalGeradorNpcProps> = ({
                     </label>
                     <select
                       value={req.genero}
+                      disabled={isModoDiablerie}
                       onChange={(e) =>
                         setReq({
                           ...req,
                           genero: e.target.value as RequisitosGeradorNpc['genero'],
                         })
                       }
-                      className="w-full bg-[#100a0d] border border-[#3b181b] focus:border-[#d4af37] px-2.5 py-2 text-xs text-white rounded-xs focus:outline-none"
+                      className="w-full bg-[#100a0d] border border-[#3b181b] focus:border-[#d4af37] disabled:opacity-45 disabled:cursor-not-allowed px-2.5 py-2 text-xs text-white rounded-xs focus:outline-none"
                     >
-                      <option value="aleatorio">🎲 Aleatório</option>
+                      <option value="aleatorio">
+                        {isModoDiablerie ? '🎲 Aleatório Automático (Diablerie)' : '🎲 Aleatório'}
+                      </option>
                       <option value="masculino">Masculino</option>
                       <option value="feminino">Feminino</option>
                     </select>
@@ -305,10 +329,11 @@ export const ModalGeradorNpc: React.FC<ModalGeradorNpcProps> = ({
                     </label>
                     <input
                       type="text"
-                      value={req.tituloPersonalizado || ''}
+                      disabled={isModoDiablerie}
+                      value={isModoDiablerie ? 'NPC Diablerie (Automático)' : req.tituloPersonalizado || ''}
                       onChange={(e) => setReq({ ...req, tituloPersonalizado: e.target.value })}
                       placeholder="Ex: Soldado de Elite, Emissário..."
-                      className="w-full bg-[#100a0d] border border-[#3b181b] focus:border-[#d4af37] px-2.5 py-2 text-xs text-white rounded-xs focus:outline-none"
+                      className="w-full bg-[#100a0d] border border-[#3b181b] focus:border-[#d4af37] disabled:opacity-45 disabled:cursor-not-allowed px-2.5 py-2 text-xs text-white rounded-xs focus:outline-none"
                     />
                   </div>
 
@@ -319,16 +344,30 @@ export const ModalGeradorNpc: React.FC<ModalGeradorNpcProps> = ({
                     </label>
                     <input
                       type="text"
-                      value={req.nomePersonalizado || ''}
+                      disabled={isModoDiablerie}
+                      value={isModoDiablerie ? '' : req.nomePersonalizado || ''}
                       onChange={(e) => setReq({ ...req, nomePersonalizado: e.target.value })}
-                      placeholder="Ex: Lorde Malakar von Eisenberg"
-                      className="w-full bg-[#100a0d] border border-[#3b181b] focus:border-[#d4af37] px-2.5 py-2 text-xs text-white rounded-xs focus:outline-none"
+                      placeholder={
+                        isModoDiablerie
+                          ? 'Nome medieval será sorteado aleatoriamente (Modo NPC Diablerie)'
+                          : 'Ex: Lorde Malakar von Eisenberg'
+                      }
+                      className="w-full bg-[#100a0d] border border-[#3b181b] focus:border-[#d4af37] disabled:opacity-45 disabled:cursor-not-allowed px-2.5 py-2 text-xs text-white rounded-xs focus:outline-none"
                     />
                   </div>
                 </div>
 
+                {isModoDiablerie && (
+                  <div className="bg-purple-950/35 border border-purple-700/70 rounded-xs p-3 text-xs text-purple-200 flex items-center gap-2">
+                    <span className="text-base">🩸</span>
+                    <span>
+                      <strong>Modo NPC Diablerie ativo:</strong> apenas <strong>Geração</strong> e <strong>Clã</strong> ficam sob sua escolha; foco, origem, gênero, nome, atributos, habilidades, disciplinas e equipamentos serão sorteados aleatoriamente para uso direto na Diablerie.
+                    </span>
+                  </div>
+                )}
+
                 {/* Opções Extras */}
-                <div className="pt-2 border-t border-[#2d1217] flex flex-wrap gap-4">
+                <div className={`pt-2 border-t border-[#2d1217] flex flex-wrap gap-4 ${isModoDiablerie ? 'opacity-45 pointer-events-none' : ''}`}>
                   <label className="inline-flex items-center gap-2 text-xs text-[#ded6cb] cursor-pointer select-none">
                     <input
                       type="checkbox"
