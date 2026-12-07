@@ -20,6 +20,7 @@ import { InlineField } from './InlineField';
 import { SelectDarkAgesField } from './SelectDarkAgesField';
 import { PainelCriacaoFicha } from './PainelCriacaoFicha';
 import { FotoPersonagem } from './FotoPersonagem';
+import { SmoothReveal } from './SmoothReveal';
 import { storageService, normalizarPersonagem, ajustarVitalidadeCorpoGrande } from '../services/storage';
 import {
   CLAS_DARK_AGES_1E,
@@ -2443,6 +2444,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
             </div>
           </div>
 
+          <SmoothReveal triggerKey={abaAtiva} variant="tab" animateOnMount={false}>
           {/* ========================================================================= */}
           {/* ABA 1: CARACTERÍSTICAS PRINCIPAIS (Atributos, Habilidades, Vantagens, etc.) */}
           {/* ========================================================================= */}
@@ -4804,6 +4806,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               </div>
             </div>
           )}
+          </SmoothReveal>
         </div>
       </div>
 
@@ -5642,7 +5645,12 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
             </div>
 
             {/* Conteúdo da Aba */}
-            <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+            <SmoothReveal
+              triggerKey={abaModalHistoria}
+              variant="subpanel"
+              animateOnMount={false}
+              className="flex-1 overflow-y-auto space-y-3 pr-1"
+            >
               {abaModalHistoria === 'historia' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between flex-wrap gap-2">
@@ -5754,7 +5762,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   />
                 </div>
               )}
-            </div>
+            </SmoothReveal>
 
             {/* Rodapé do Modal com Botões de Ação */}
             <div className="border-t border-[#3b181b] pt-3 flex items-center justify-end gap-2.5">

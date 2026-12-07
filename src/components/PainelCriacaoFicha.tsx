@@ -23,6 +23,7 @@ import {
 } from '../data/qualidadesDefeitos1E';
 import { calcularGastosPontosBonus, isDisciplinaDeClan } from '../data/calculosPontosBonus';
 import { calcularGeracaoEpoolSangue } from '../data/darkAges1e';
+import { SmoothReveal } from './SmoothReveal';
 import { ajustarVitalidadeCorpoGrande } from '../services/storage';
 
 interface PainelCriacaoFichaProps {
@@ -542,6 +543,7 @@ export const PainelCriacaoFicha: React.FC<PainelCriacaoFichaProps> = ({
           </div>
 
           {/* Medidores de Pontos Iniciais */}
+          <SmoothReveal triggerKey={etapa} variant="subpanel" animateOnMount={false}>
           {etapa === 'iniciais' ? (
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5 text-xs">
               {/* Atributos */}
@@ -684,6 +686,7 @@ export const PainelCriacaoFicha: React.FC<PainelCriacaoFichaProps> = ({
               </div>
             </div>
           )}
+          </SmoothReveal>
         </div>
       </div>
 

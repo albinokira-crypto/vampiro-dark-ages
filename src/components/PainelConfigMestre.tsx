@@ -9,6 +9,7 @@ import type {
 import { storageService, CONFIGURACAO_MESA_PADRAO } from '../services/storage';
 import { ARMAS_CATALOGO_1E, ARMADURAS_CATALOGO_1E } from '../data/combate1E';
 import { QUALIDADES_DEFEITOS_1E, getCatalogoQualidadesDefeitos } from '../data/qualidadesDefeitos1E';
+import { SmoothReveal } from './SmoothReveal';
 import {
   Settings,
   Save,
@@ -527,6 +528,7 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
           </button>
         </div>
 
+        <SmoothReveal triggerKey={abaAtiva} variant="tab" animateOnMount={false}>
         {abaAtiva === 'paleta' && (
           <SeletorPaletaCores />
         )}
@@ -1080,6 +1082,7 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
 
             {/* Formulário de Cadastro / Edição de Arma */}
             {(criandoNovaArma || editandoArmaIdx !== null) && (
+              <SmoothReveal variant="subpanel">
               <div className="bg-[#180f14] border-2 border-[#8b0000] p-4 rounded-sm space-y-3 shadow-xl">
                 <div className="flex items-center justify-between border-b border-[#3b181b] pb-2">
                   <span className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37]">
@@ -1317,6 +1320,7 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
                   </button>
                 </div>
               </div>
+              </SmoothReveal>
             )}
 
             {/* Lista de Armas Cadastradas */}
@@ -1454,6 +1458,7 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
 
             {/* Formulário de Cadastro / Edição de Armadura */}
             {(criandoNovaArmadura || editandoArmaduraIdx !== null) && (
+              <SmoothReveal variant="subpanel">
               <div className="bg-[#180f14] border-2 border-[#8b0000] p-4 rounded-sm space-y-3 shadow-xl">
                 <div className="flex items-center justify-between border-b border-[#3b181b] pb-2">
                   <span className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37]">
@@ -1679,6 +1684,7 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
                   </button>
                 </div>
               </div>
+              </SmoothReveal>
             )}
 
             {/* Lista de Armaduras Cadastradas */}
@@ -1870,6 +1876,7 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
 
             {/* Formulário de Criação / Edição de Qualidade ou Defeito */}
             {(criandoNovoQD || editandoQDIdx !== null) && (
+              <SmoothReveal variant="subpanel">
               <div className="bg-[#180f14] border-2 border-[#8b0000] p-4 rounded-xs shadow-xl space-y-3.5 animate-fadeIn">
                 <div className="flex items-center justify-between border-b border-[#3b181b] pb-2">
                   <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] flex items-center gap-1.5">
@@ -1988,6 +1995,7 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
                   </button>
                 </div>
               </div>
+              </SmoothReveal>
             )}
 
             {/* Listagem de Qualidades e Defeitos */}
@@ -2060,6 +2068,7 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
             </div>
           </div>
         )}
+        </SmoothReveal>
       </div>
     </div>
   );

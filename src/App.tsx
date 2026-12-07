@@ -13,8 +13,11 @@ import { TelaLogin } from './components/TelaLogin';
 import { PainelConfigMestre } from './components/PainelConfigMestre';
 import { ModalPaletaCores } from './components/ModalPaletaCores';
 import { SplashScreen } from './components/SplashScreen';
+import { SmoothReveal } from './components/SmoothReveal';
+import { useModalSmoothReveal } from './utils/smoothReveal';
 
 export function App() {
+  useModalSmoothReveal();
   const [splashAtivo, setSplashAtivo] = useState(true);
   const [usuarioAtual, setUsuarioAtual] = useState<User | null>(() =>
     storageService.getUsuarioAtual()
@@ -162,23 +165,28 @@ export function App() {
         novaVersaoDisponivel={novaVersaoDisponivel}
       />
 
-      <main className="flex-1">
-        {personagemAtivo ? (
-          <FichaPersonagem
-            key={personagemAtivo.id}
-            personagem={personagemAtivo}
-            usuarioAtual={usuarioAtual}
-            onSalvar={handleSalvarFicha}
-            onVoltar={handleVoltarDashboard}
-          />
-        ) : (
-          <Dashboard
-            usuarioAtual={usuarioAtual}
-            onAbrirFicha={handleAbrirFicha}
-            onCriarNovo={handleCriarNovo}
-            onAbrirConfigMestre={() => setModalConfigMestreAberto(true)}
-          />
-        )}
+      <main className="flex-1" style={{ overflowX: 'clip' }}>
+        <SmoothReveal
+          triggerKey={personagemAtivo ? personagemAtivo.id : 'dashboard'}
+          variant="tab"
+        >
+          {personagemAtivo ? (
+            <FichaPersonagem
+              key={personagemAtivo.id}
+              personagem={personagemAtivo}
+              usuarioAtual={usuarioAtual}
+              onSalvar={handleSalvarFicha}
+              onVoltar={handleVoltarDashboard}
+            />
+          ) : (
+            <Dashboard
+              usuarioAtual={usuarioAtual}
+              onAbrirFicha={handleAbrirFicha}
+              onCriarNovo={handleCriarNovo}
+              onAbrirConfigMestre={() => setModalConfigMestreAberto(true)}
+            />
+          )}
+        </SmoothReveal>
       </main>
 
       {/* Modal de Configurações da Crônica e Equipamentos (Exclusivo do Mestre) */}

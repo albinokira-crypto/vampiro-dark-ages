@@ -50,6 +50,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
   return (
     <div
+      data-splash-screen="true"
       onClick={handlePular}
       role="dialog"
       aria-label="Abertura da Crônica"

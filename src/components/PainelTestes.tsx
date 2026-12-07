@@ -5,6 +5,7 @@ import { TABELAS_TESTES_PADRAO_1E } from '../data/tabelasTestes1E';
 import { TESTES_DISCIPLINAS_1E } from '../data/testesDisciplinas1E';
 import { OUTRAS_DISCIPLINAS_TESTES } from '../data/outrasDisciplinas';
 import { META_DISCIPLINAS, calcularCustoMetaDisciplinaXP } from '../data/metaDisciplinas';
+import { SmoothReveal } from './SmoothReveal';
 import {
   ScrollText,
   Search,
@@ -575,6 +576,7 @@ export const PainelTestes: React.FC<PainelTestesProps> = ({
             </button>
           </div>
 
+          <SmoothReveal triggerKey={abaSubTestes} variant="tab" animateOnMount={false}>
           {/* ================================================================= */}
           {/* ABA 1: TABELAS DO SISTEMA & COMBATE */}
           {/* ================================================================= */}
@@ -753,6 +755,7 @@ export const PainelTestes: React.FC<PainelTestesProps> = ({
           </div>
 
           {/* Lista de Disciplinas */}
+          <SmoothReveal triggerKey={abaDisciplinasGrupo} variant="subpanel" animateOnMount={false}>
           {disciplinasFiltradas.length === 0 ? (
             <div className="bg-[#140e11] border border-[#2d1217] p-8 rounded-sm text-center text-xs text-[#8e8273] italic">
               Nenhuma disciplina ou teste encontrado para a busca informada.
@@ -871,6 +874,7 @@ export const PainelTestes: React.FC<PainelTestesProps> = ({
               ))}
             </div>
           )}
+          </SmoothReveal>
         </div>
       )}
 
@@ -999,6 +1003,7 @@ export const PainelTestes: React.FC<PainelTestesProps> = ({
           )}
         </div>
       )}
+      </SmoothReveal>
         </>
       )}
 

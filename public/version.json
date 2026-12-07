@@ -1,6 +1,6 @@
-{
-    "version": "v1.27.0",
-    "versionCode": 1270,
-    "updatedAt": "2026-12-05T01:30:00.000Z",
-    "changelog": "feat: botão Jogadores da Sessão agrupado por jogador, botão único Distribuir XP (Sessão pré-carregada com 2 + Missão), bloqueio manual de XP na ficha e correção de Iniciativa (Prontidão + Raciocínio + Rapidez + Saque Rápido)"
+﻿{
+    "version":  "v1.27.1",
+    "versionCode":  1271,
+    "updatedAt":  "2026-12-07T16:57:44.403Z",
+    "changelog":  "feat: transicoes suaves aleatorias (baixo, esquerda e direita) em abas, paineis e formularios"
 }

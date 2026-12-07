@@ -23,6 +23,7 @@ import { PainelJogadoresMestre } from './PainelJogadoresMestre';
 import { PainelElisio } from './PainelElisio';
 import { PainelTestes } from './PainelTestes';
 import { PainelLivros } from './PainelLivros';
+import { SmoothReveal } from './SmoothReveal';
 import { ModalConfigAtalhosPersonagem } from './ModalConfigAtalhosPersonagem';
 import { ModalGeradorNpc } from './ModalGeradorNpc';
 import { ModalExtratoGastosMestre } from './ModalExtratoGastosMestre';
@@ -354,6 +355,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
+      <SmoothReveal triggerKey={abaPrincipal} variant="tab" animateOnMount={false}>
       {abaPrincipal === 'elisio' ? (
         <PainelElisio
           usuarioAtual={usuarioAtual}
@@ -428,6 +430,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       )}
 
       {/* CONTEÚDO DA ABA SELECIONADA */}
+      <SmoothReveal triggerKey={abaMestre} variant="tab" animateOnMount={false}>
       {usuarioAtual.role === 'mestre' && abaMestre === 'auditoria' ? (
         <PainelAuditoriaMestre
           onAbrirFicha={onAbrirFicha}
@@ -495,6 +498,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           {/* Grid de Personagens */}
+          <SmoothReveal triggerKey={filtroTipo} variant="subpanel" animateOnMount={false}>
           {filtrados.length === 0 ? (
             <div className="text-center py-16 border border-dashed border-[#3b181b] rounded-sm bg-[#120d10] p-6 space-y-4">
               <Skull className="w-12 h-12 text-[#5a242c] mx-auto animate-pulse" />
@@ -799,10 +803,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
               })}
             </div>
           )}
+          </SmoothReveal>
         </div>
       )}
+      </SmoothReveal>
         </>
       )}
+      </SmoothReveal>
 
       {/* Modal de Configuração de Atalhos do Personagem */}
       {personagemConfigurandoAtalhos && (

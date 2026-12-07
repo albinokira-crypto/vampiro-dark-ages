@@ -14,6 +14,7 @@ import {
   List,
   X,
 } from 'lucide-react';
+import { SmoothReveal } from './SmoothReveal';
 
 interface PainelLivrosProps {
   usuarioAtual: User;
@@ -277,6 +278,11 @@ export const PainelLivros: React.FC<PainelLivrosProps> = ({
 
   return (
     <div className="space-y-4">
+      <SmoothReveal
+        triggerKey={`${livroAtivoId || 'catalog'}:${capituloAtivoId || ''}`}
+        variant="tab"
+        animateOnMount={false}
+      >
       {/* ===================================================================== */}
       {/* MODO 1: LEITOR ABERTO                                                 */}
       {/* ===================================================================== */}
@@ -678,6 +684,7 @@ export const PainelLivros: React.FC<PainelLivrosProps> = ({
           )}
         </div>
       )}
+      </SmoothReveal>
     </div>
   );
 };

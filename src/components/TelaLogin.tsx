@@ -16,6 +16,7 @@ import {
   Palette,
 } from 'lucide-react';
 import logoDarkAges from '../assets/vampire-dark-ages-logo.png';
+import { SmoothReveal } from './SmoothReveal';
 
 interface TelaLoginProps {
   onLoginSucesso: (user: User) => void;
@@ -276,6 +277,7 @@ export const TelaLogin: React.FC<TelaLoginProps> = ({ onLoginSucesso, onAbrirPal
         )}
 
         {/* Formulário Principal */}
+        <SmoothReveal triggerKey={modo} variant="subpanel">
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* MODO CADASTRO */}
           {modo === 'cadastro' && (
@@ -564,6 +566,7 @@ export const TelaLogin: React.FC<TelaLoginProps> = ({ onLoginSucesso, onAbrirPal
             )}
           </button>
         </form>
+        </SmoothReveal>
 
         {/* Auxílio para localizar Nick do jogador (sem atalhos ou contas demo expostas) */}
         {modo === 'login' && (
