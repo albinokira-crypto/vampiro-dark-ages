@@ -64,6 +64,8 @@ import { ModalExtratoGastosMestre } from './ModalExtratoGastosMestre';
 import { ModalAddHabilidadeSecundaria } from './ModalAddHabilidadeSecundaria';
 import { ModalAtivarDiablerieMestre } from './ModalAtivarDiablerieMestre';
 import { ModalAbsorverDiablerieXP } from './ModalAbsorverDiablerieXP';
+import { ModalMorteFinalNoite } from './ModalMorteFinalNoite';
+import { CaveiraOssosX } from './CaveiraOssosX';
 import {
   aplicarReducaoGeracaoDiablerie,
   getDisciplinasExibidasDiablerie,
@@ -1037,6 +1039,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
   const [modalAddHabSecundariaAberto, setModalAddHabSecundariaAberto] = useState<boolean>(false);
   const [modalDiablerieMestreAberto, setModalDiablerieMestreAberto] = useState<boolean>(false);
   const [modalAbsorverDiablerieAberto, setModalAbsorverDiablerieAberto] = useState<boolean>(false);
+  const [modalMorteFinalAberto, setModalMorteFinalAberto] = useState<boolean>(false);
 
   const disciplinasExibidas = useMemo(() => getDisciplinasExibidasDiablerie(ficha), [ficha]);
 
@@ -1115,15 +1118,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
 
   const handleEncerrarDiablerie = () => {
     if (!podeEditar || !ficha.diablerieAtiva) return;
+    setModalMorteFinalAberto(true);
+  };
+
+  const executarEncerramentoDiablerie = () => {
+    if (!podeEditar || !ficha.diablerieAtiva) return;
     const autorTexto = isMestre ? `Mestre ${usuarioAtual.nome}` : usuarioAtual.nome;
     const alvoNome = ficha.diablerieAtiva.alvoNome;
-    if (
-      !confirm(
-        `Encerrar a Noite de Diablerie de "${ficha.nome}" (vítima: ${alvoNome})?\n\nOs bônus temporários herdados por uma noite serão removidos, mantendo definitivamente apenas o que foi comprado com XP.`
-      )
-    ) {
-      return;
-    }
 
     const agora = new Date();
     const hora = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -1142,6 +1143,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
     setFicha(atualizada);
     onSalvar(atualizada);
     setHasChanges(false);
+    setModalMorteFinalAberto(false);
     setModalAbsorverDiablerieAberto(false);
     setSucessoXP('☀️ Noite de Diablerie encerrada. Os traços permanentes comprados com XP foram preservados.');
     setTimeout(() => setSucessoXP(null), 5000);
@@ -2176,6 +2178,54 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
           >
             Voltar ao Painel
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Bloqueio por Morte Eterna (Diablerie): a ficha foi consumida e encerrada permanentemente
+  if (ficha.morteFinalDiablerie) {
+    return (
+      <div className="min-h-screen bg-[#070506] flex items-center justify-center p-4">
+        <div className="relative overflow-hidden bg-gradient-to-b from-[#17060b] via-[#0d0507] to-[#080305] border-2 border-[#7f1d1d] p-7 sm:p-9 rounded-sm text-center max-w-lg w-full space-y-5 shadow-[0_0_55px_rgba(127,29,29,0.45)] diablerie-modal-enter">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-15">
+            <CaveiraOssosX className="w-72 h-72 text-red-500" />
+          </div>
+          <div className="relative z-10 space-y-4">
+            <div className="flex justify-center">
+              <div className="p-3 rounded-full bg-red-950/75 border border-red-700/75 diablerie-skull-float">
+                <CaveiraOssosX className="w-12 h-12 text-red-400" />
+              </div>
+            </div>
+            <div>
+              <p className="text-[11px] font-gothic font-bold uppercase tracking-[0.28em] text-red-400">
+                Morte Eterna • Diablerie
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-gothic font-black text-white uppercase tracking-wider mt-1">
+                {ficha.nome || 'Cainita Sem Nome'}
+              </h2>
+              <p className="text-xs text-[#a89f91] mt-1">
+                {ficha.cla || 'Sem Clã'} • {ficha.geracao}
+              </p>
+            </div>
+            <div className="bg-black/65 border border-red-900/70 rounded-xs px-4 py-3 text-sm text-[#e8dfd5]">
+              Este cainita sofreu a <strong className="text-red-400">Morte Eterna</strong> após ter sua alma devorada por{' '}
+              <strong className="text-amber-300 font-gothic tracking-wide">
+                {ficha.morteFinalDiablerie.diableristaNome}
+              </strong>
+              {ficha.morteFinalDiablerie.diableristaCla
+                ? ` (${ficha.morteFinalDiablerie.diableristaCla})`
+                : ''}
+              . A ficha está permanentemente encerrada.
+            </div>
+            <button
+              type="button"
+              onClick={onVoltar}
+              className="px-5 py-2.5 bg-[#8b0000] hover:bg-[#a30d12] text-white text-xs font-gothic font-bold uppercase tracking-wider rounded-xs cursor-pointer shadow-md"
+            >
+              Voltar ao Painel
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -6535,6 +6585,18 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
             onSalvar(atualizada);
             setHasChanges(false);
           }}
+        />
+      )}
+
+      {/* Modal de Morte Final ao Encerrar Noite de Diablerie */}
+      {modalMorteFinalAberto && ficha.diablerieAtiva && (
+        <ModalMorteFinalNoite
+          diableristaNome={ficha.nome || usuarioAtual.nome}
+          alvoNome={ficha.diablerieAtiva.alvoNome}
+          alvoCla={ficha.diablerieAtiva.alvoCla}
+          alvoGeracao={ficha.diablerieAtiva.alvoGeracao}
+          onCancelar={() => setModalMorteFinalAberto(false)}
+          onConfirmarEncerramento={executarEncerramentoDiablerie}
         />
       )}
     </div>

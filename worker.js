@@ -463,6 +463,7 @@ export default {
             })
             .filter((p) => {
               if (!p || p.tipo !== 'npc') return false;
+              if (p.morteFinalDiablerie) return false;
               if (p.disponivelDiablerie === false) return false;
               if (p.disponivelDiablerie === true) return true;
               const txt = `${p.jogador || ''} ${p.conceito || ''}`.toLowerCase();
@@ -523,11 +524,108 @@ export default {
           return jsonResponse(p);
         }
 
+        // 8.2. EXECUTAR DIABLERIE SOBRE FICHA ALVO (Marca Morte Eterna no alvo e remove disponibilidade)
+        if (url.pathname === '/api/diablerie/executar' && request.method === 'POST') {
+          const body = await request.json();
+          const { diableristaId, diableristaNome, diableristaCla, alvoId, solicitanteId } = body || {};
+
+          if (!diableristaId || !alvoId || !solicitanteId) {
+            return jsonResponse({ erro: 'Dados incompletos para executar Diablerie.' }, 400);
+          }
+
+          const usuarioValido = await db.prepare('SELECT id, nome, role FROM usuarios WHERE id = ?').bind(solicitanteId).first();
+          if (!usuarioValido) {
+            return jsonResponse({ erro: 'Usuário não autenticado.' }, 403);
+          }
+
+          const alvoRow = await db.prepare('SELECT id, nome, jogador, cla, geracao, foto, dados FROM personagens WHERE id = ?').bind(alvoId).first();
+          if (!alvoRow || !alvoRow.dados) {
+            return jsonResponse({ erro: 'Ficha do alvo não encontrada.' }, 404);
+          }
+
+          let alvoDados = null;
+          try { alvoDados = JSON.parse(alvoRow.dados); } catch {}
+          if (!alvoDados) {
+            return jsonResponse({ erro: 'Dados do alvo inválidos.' }, 500);
+          }
+
+          if (alvoDados.morteFinalDiablerie) {
+            return jsonResponse(
+              { erro: `Este cainita já sofreu a Morte Eterna por Diablerie (${alvoDados.morteFinalDiablerie.diableristaNome}).` },
+              409
+            );
+          }
+
+          const agoraIso = new Date().toISOString();
+          const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          const morteFinalDiablerie = {
+            diableristaId,
+            diableristaNome: diableristaNome || 'Cainita Desconhecido',
+            diableristaCla: diableristaCla || '',
+            data: agoraIso,
+          };
+
+          const linhaAlvo = `☠️ MORTE ETERNA: Diablerizado por ${morteFinalDiablerie.diableristaNome} às ${hora}.`;
+          const alvoAtualizado = {
+            ...alvoDados,
+            disponivelDiablerie: false,
+            diablerieAtiva: undefined,
+            morteFinalDiablerie,
+            xp: {
+              ...(alvoDados.xp || { atual: 0, totalGasto: 0, historico: '' }),
+              historico: linhaAlvo + (alvoDados.xp?.historico ? '\n' + alvoDados.xp.historico : ''),
+            },
+            updatedAt: agoraIso,
+          };
+
+          await db.prepare(`
+            UPDATE personagens
+            SET dados = ?, atualizadoEm = datetime("now")
+            WHERE id = ?
+          `).bind(JSON.stringify(alvoAtualizado), alvoId).run();
+
+          // Registrar no feed de auditoria do Mestre
+          await db.prepare(`
+            INSERT INTO logs_alteracoes (id, personagemId, personagemNome, jogadorNome, tipo, descricao, detalhes, criadoEm)
+            VALUES (?, ?, ?, ?, 'geral', ?, ?, datetime("now"))
+          `).bind(
+            'log_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+            alvoId,
+            alvoAtualizado.nome || alvoRow.nome || 'Vítima',
+            alvoAtualizado.jogador || alvoRow.jogador || 'Crônica',
+            `☠️ MORTE ETERNA (DIABLERIE): "${alvoAtualizado.nome}" foi diablerizado por "${morteFinalDiablerie.diableristaNome}"`,
+            `Execução registrada por ${usuarioValido.nome}`
+          ).run();
+
+          return jsonResponse({ success: true, morteFinalDiablerie });
+        }
+
         // 9. PERSONAGEM (SALVAR / ATUALIZAR)
         if (url.pathname === '/api/personagens' && request.method === 'POST') {
           const personagem = await request.json();
           if (!personagem || !personagem.id || !personagem.usuarioId) {
             return jsonResponse({ erro: 'Dados do personagem inválidos.' }, 400);
+          }
+
+          // Impede que uma aba desatualizada sobrescreva uma ficha já consumida por Diablerie (Morte Eterna)
+          const existente = await db
+            .prepare('SELECT dados FROM personagens WHERE id = ?')
+            .bind(personagem.id)
+            .first();
+          if (existente && existente.dados) {
+            try {
+              const dadosExistentes = JSON.parse(existente.dados);
+              if (dadosExistentes && dadosExistentes.morteFinalDiablerie) {
+                return jsonResponse(
+                  {
+                    erro: 'Esta ficha sofreu Morte Eterna por Diablerie e não pode mais ser alterada.',
+                  },
+                  409
+                );
+              }
+            } catch {
+              // Ignora JSON legado inválido
+            }
           }
 
           const dadosStr = JSON.stringify(personagem);

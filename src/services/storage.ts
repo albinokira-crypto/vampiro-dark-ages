@@ -451,7 +451,7 @@ export function normalizarPersonagem(p: Personagem): Personagem {
     });
   }
 
-  // Integridade de Diablerie Ativa
+  // Integridade de Diablerie Ativa e Morte Final por Diablerie
   if (copia.diablerieAtiva && typeof copia.diablerieAtiva === 'object') {
     copia.diablerieAtiva = {
       ...copia.diablerieAtiva,
@@ -463,6 +463,12 @@ export function normalizarPersonagem(p: Personagem): Personagem {
     };
   } else if (copia.diablerieAtiva === null) {
     delete copia.diablerieAtiva;
+  }
+
+  if (copia.morteFinalDiablerie && typeof copia.morteFinalDiablerie === 'object') {
+    copia.morteFinalDiablerie = { ...copia.morteFinalDiablerie };
+  } else if (copia.morteFinalDiablerie === null) {
+    delete copia.morteFinalDiablerie;
   }
 
   return copia;
@@ -1157,6 +1163,58 @@ export const storageService = {
       // Offline fallback
     }
     return [];
+  },
+
+  async executarConsumoDiablerie(params: {
+    diableristaId: string;
+    diableristaNome: string;
+    diableristaCla?: string;
+    alvoId: string;
+    solicitanteId: string;
+  }): Promise<{ success: boolean; erro?: string }> {
+    const agoraIso = new Date().toISOString();
+    const registroMorte = {
+      diableristaId: params.diableristaId,
+      diableristaNome: params.diableristaNome,
+      diableristaCla: params.diableristaCla || '',
+      data: agoraIso,
+    };
+
+    try {
+      const res = await fetch('/api/diablerie/executar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
+      });
+
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        return {
+          success: false,
+          erro: data?.erro || 'Não foi possível consumir a ficha do alvo no servidor.',
+        };
+      }
+
+      // Atualiza cache local caso o alvo esteja salvo localmente
+      const todos = this.getPersonagens();
+      const idx = todos.findIndex((p) => p.id === params.alvoId);
+      if (idx >= 0) {
+        todos[idx] = {
+          ...todos[idx],
+          disponivelDiablerie: false,
+          morteFinalDiablerie: data?.morteFinalDiablerie || registroMorte,
+          updatedAt: agoraIso,
+        };
+        localStorage.setItem(STORAGE_KEY_PERSONAGENS, JSON.stringify(todos));
+      }
+
+      return { success: true };
+    } catch {
+      return {
+        success: false,
+        erro: 'Falha de conexão ao registrar a Morte Eterna do alvo.',
+      };
+    }
   },
 
   async salvarPersonagem(personagem: Personagem): Promise<void> {

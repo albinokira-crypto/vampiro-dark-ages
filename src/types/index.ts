@@ -250,6 +250,13 @@ export interface DiablerieAtiva {
   disciplinas: { nome: string; nivel: number }[];
 }
 
+export interface MorteFinalDiablerie {
+  diableristaId: string;
+  diableristaNome: string;
+  diableristaCla?: string;
+  data: string;
+}
+
 export interface Personagem {
   id: string;
   usuarioId: string;
@@ -372,6 +379,8 @@ export interface Personagem {
   diablerieAtiva?: DiablerieAtiva | null;
   // Marcação do Mestre para disponibilizar este NPC como vítima na seleção de Diablerie dos jogadores
   disponivelDiablerie?: boolean;
+  // Marcação definitiva de Morte Eterna por Diablerie (inutiliza a ficha para jogo e mostra card de caveira)
+  morteFinalDiablerie?: MorteFinalDiablerie | null;
 
   // SEÇÃO 2: EXPERIÊNCIA, COMBATE E LAÇOS
   xp: {

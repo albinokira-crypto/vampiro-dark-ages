@@ -18,6 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { FotoPersonagem } from './FotoPersonagem';
+import { CaveiraOssosX } from './CaveiraOssosX';
 import { PainelAuditoriaMestre } from './PainelAuditoriaMestre';
 import { PainelJogadoresMestre } from './PainelJogadoresMestre';
 import { PainelElisio } from './PainelElisio';
@@ -162,7 +163,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const countNpcs = personagens.filter((p) => p.tipo === 'npc').length;
 
   const idsJogadoresValidos = new Set(
-    personagens.filter((p) => p.tipo === 'jogador').map((p) => p.id)
+    personagens.filter((p) => p.tipo === 'jogador' && !p.morteFinalDiablerie).map((p) => p.id)
   );
   const countPresentesSessao = (config.personagensSessaoIds || []).filter((id) =>
     idsJogadoresValidos.has(id)
@@ -535,6 +536,76 @@ export const Dashboard: React.FC<DashboardProps> = ({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
               {filtrados.map((p) => {
+                if (p.morteFinalDiablerie) {
+                  return (
+                    <div
+                      key={p.id}
+                      className="relative bg-gradient-to-b from-[#17060b] via-[#0c0507] to-[#060304] border-2 border-[#7f1d1d] rounded-sm p-5 shadow-[0_6px_30px_rgba(127,29,29,0.35)] flex flex-col justify-between overflow-hidden min-h-[270px]"
+                    >
+                      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-red-600 to-transparent opacity-80" />
+
+                      {/* Caveira com Ossos em X no fundo */}
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-25">
+                        <CaveiraOssosX className="w-52 h-52 text-red-600 drop-shadow-[0_0_24px_rgba(220,38,38,0.45)]" />
+                      </div>
+
+                      <div className="relative z-10 flex-1 flex flex-col justify-center items-center text-center space-y-3 py-2">
+                        <span className="px-2.5 py-0.5 rounded-xs text-[10px] font-gothic font-bold uppercase tracking-[0.28em] bg-red-950/90 text-red-300 border border-red-700/80">
+                          Morte Eterna
+                        </span>
+
+                        <div>
+                          <h3 className="text-2xl sm:text-3xl font-gothic font-black text-white uppercase tracking-wider leading-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)] break-words">
+                            {p.nome || 'Cainita Sem Nome'}
+                          </h3>
+                          <p className="text-xs text-[#b9afa2] italic mt-1">
+                            {p.cla || 'Sem Clã'} • {p.geracao || 'Geração Indefinida'}
+                          </p>
+                        </div>
+
+                        <div className="w-full bg-black/75 border border-red-800/80 rounded-xs px-3.5 py-2.5 text-center backdrop-blur-[1px] shadow-inner">
+                          <span className="block text-[10px] font-gothic font-bold uppercase tracking-[0.22em] text-red-400">
+                            Diablerizado Por
+                          </span>
+                          <span className="block text-lg sm:text-xl font-gothic font-black text-amber-300 uppercase tracking-wide mt-0.5 break-words">
+                            {p.morteFinalDiablerie.diableristaNome}
+                          </span>
+                          {p.morteFinalDiablerie.diableristaCla && (
+                            <span className="block text-[10px] text-[#b9afa2] mt-0.5">
+                              {p.morteFinalDiablerie.diableristaCla}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="relative z-10 flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-red-950/80">
+                        <span className="text-[10px] text-[#8e8273]">
+                          Consumido em{' '}
+                          {new Date(
+                            p.morteFinalDiablerie.data || p.updatedAt
+                          ).toLocaleDateString('pt-BR')}
+                        </span>
+
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-xs text-[9px] font-gothic font-bold uppercase tracking-wider bg-black/70 text-red-400 border border-red-900/70">
+                            Ficha Encerrada
+                          </span>
+                          {(usuarioAtual.role === 'mestre' || p.usuarioId === usuarioAtual.id) && (
+                            <button
+                              type="button"
+                              onClick={(e) => handleExcluir(e, p.id, p.nome)}
+                              title="Remover registro de Morte Eterna"
+                              className="p-1.5 text-[#8e8273] hover:text-[#ef4444] hover:bg-[#251419] rounded-xs transition-colors cursor-pointer touch-manipulation"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
                 const vit = getStatusVitalidade(p);
                 const sangueDisp = p.pontosDeSangueAtual;
                 const sangueMax = p.pontosDeSangueMax;

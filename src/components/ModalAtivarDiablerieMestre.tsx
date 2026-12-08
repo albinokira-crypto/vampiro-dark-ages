@@ -9,6 +9,7 @@ import {
   NOMES_HABILIDADES_1E,
 } from '../data/diablerie';
 import { Check, Droplets, Plus, Search, ShieldAlert, Skull, Trash2, X } from 'lucide-react';
+import { ModalAvisoMorteEterna } from './ModalAvisoMorteEterna';
 
 interface ModalAtivarDiablerieMestreProps {
   ficha: Personagem;
@@ -26,8 +27,12 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
   const isMestre = usuarioAtual.role === 'mestre';
   const [aba, setAba] = useState<'cronica' | 'manual'>('cronica');
   const [carregandoAlvos, setCarregandoAlvos] = useState<boolean>(!isMestre);
+  const [mostrarAvisoMorteEterna, setMostrarAvisoMorteEterna] = useState<boolean>(false);
+  const [executandoConsumo, setExecutandoConsumo] = useState<boolean>(false);
   const [personagens, setPersonagens] = useState<Personagem[]>(() =>
-    isMestre ? storageService.getPersonagens().filter((p) => p.id !== ficha.id) : []
+    isMestre
+      ? storageService.getPersonagens().filter((p) => p.id !== ficha.id && !p.morteFinalDiablerie)
+      : []
   );
   const [busca, setBusca] = useState('');
   const [alvoSelecionadoId, setAlvoSelecionadoId] = useState<string>('');
@@ -60,15 +65,28 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
     if (isMestre) {
       storageService.sincronizarPersonagensRemotos(usuarioAtual).then((lista) => {
         if (ativo && Array.isArray(lista)) {
-          setPersonagens(lista.filter((p) => p.id !== ficha.id));
+          setPersonagens(lista.filter((p) => p.id !== ficha.id && !p.morteFinalDiablerie));
         }
       });
     } else {
-      storageService.carregarNpcsDiablerie(usuarioAtual.id).then((lista) => {
-        if (ativo) {
-          setPersonagens(lista.filter((p) => p.id !== ficha.id));
-          setCarregandoAlvos(false);
-        }
+      Promise.all([
+        storageService.carregarNpcsDiablerie(usuarioAtual.id),
+        storageService.sincronizarPersonagensRemotos(usuarioAtual),
+      ]).then(([npcsDiab, personagensCronica]) => {
+        if (!ativo) return;
+        const mapa = new Map<string, Personagem>();
+        npcsDiab.forEach((p) => {
+          if (p.id !== ficha.id && !p.morteFinalDiablerie) {
+            mapa.set(p.id, p);
+          }
+        });
+        personagensCronica.forEach((p) => {
+          if (p.id !== ficha.id && p.tipo === 'jogador' && !p.morteFinalDiablerie) {
+            mapa.set(p.id, p);
+          }
+        });
+        setPersonagens(Array.from(mapa.values()));
+        setCarregandoAlvos(false);
       });
     }
     return () => {
@@ -183,6 +201,34 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
     return { atributos, habilidades, disciplinas };
   }, [alvoMontado, ficha]);
 
+  const handleConfirmarConsumoCronica = async () => {
+    if (!alvoCronicaSelecionado || executandoConsumo) return;
+    setExecutandoConsumo(true);
+    const res = await storageService.executarConsumoDiablerie({
+      diableristaId: ficha.id,
+      diableristaNome: ficha.nome || usuarioAtual.nome,
+      diableristaCla: ficha.cla || '',
+      alvoId: alvoCronicaSelecionado.id,
+      solicitanteId: usuarioAtual.id,
+    });
+    setExecutandoConsumo(false);
+
+    if (!res.success) {
+      alert(res.erro || 'Não foi possível consumir a ficha do alvo no servidor.');
+      setMostrarAvisoMorteEterna(false);
+      return;
+    }
+
+    const snap = criarSnapshotDiablerie(
+      alvoCronicaSelecionado,
+      usuarioAtual.nome,
+      podeReduzirGeracao && reduzirGeracao,
+      ficha.geracao
+    );
+    setMostrarAvisoMorteEterna(false);
+    onAtivar(snap, podeReduzirGeracao && reduzirGeracao);
+  };
+
   const handleConfirmar = () => {
     if (!alvoMontado) {
       alert(
@@ -190,6 +236,10 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
           ? 'Selecione um Cainita / NPC da crônica para ser o alvo da Diablerie.'
           : 'Informe o nome do alvo avulso da Diablerie.'
       );
+      return;
+    }
+    if (aba === 'cronica' && alvoCronicaSelecionado) {
+      setMostrarAvisoMorteEterna(true);
       return;
     }
     const snap = criarSnapshotDiablerie(
@@ -258,7 +308,11 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
           <div className="space-y-3">
             {!isMestre && (
               <div className="text-[11px] text-purple-200 bg-purple-950/30 border border-purple-800/60 px-3 py-2 rounded-xs">
-                Selecione abaixo um dos <strong>NPCs disponibilizados pelo Mestre para Diablerie</strong>:
+                Selecione abaixo um <strong>NPC disponibilizado pelo Mestre para Diablerie</strong> ou{' '}
+                <strong>qualquer personagem de jogador</strong> (entre jogadores não precisa de autorização do Mestre).{' '}
+                <span className="text-red-300 font-semibold">
+                  Ao escolher o alvo, a ficha dele sofrerá a Morte Eterna.
+                </span>
               </div>
             )}
             <div className="relative">
@@ -267,7 +321,7 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
                 type="search"
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
-                placeholder="Buscar por nome, NPC Diablerie, clã ou geração..."
+                placeholder="Buscar por nome, clã, jogador, NPC Diablerie ou geração..."
                 className="w-full bg-[#181014] border border-[#3b181b] focus:border-purple-500 rounded-xs pl-8 pr-3 py-2 text-xs text-white placeholder-[#706456] focus:outline-none"
               />
             </div>
@@ -275,13 +329,13 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
             <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
               {carregandoAlvos ? (
                 <div className="p-4 text-center text-xs text-purple-300 italic bg-[#160c11] rounded-xs border border-[#2d1217]">
-                  Carregando NPCs disponibilizados para Diablerie...
+                  Carregando alvos disponíveis para Diablerie...
                 </div>
               ) : alvosOrdenados.length === 0 ? (
                 <div className="p-4 text-center text-xs text-[#8e8273] italic bg-[#160c11] rounded-xs border border-[#2d1217]">
                   {isMestre
-                    ? 'Nenhuma ficha disponível na crônica. Use a aba "Preencher Alvo Avulso" ou gere um NPC Diablerie no painel.'
-                    : 'Nenhum NPC foi colocado pelo Mestre para Diablerie no momento.'}
+                    ? 'Nenhuma ficha viva disponível na crônica. Use a aba "Preencher Alvo Avulso" ou gere um NPC Diablerie no painel.'
+                    : 'Nenhum NPC de Diablerie ou outro personagem de jogador vivo disponível no momento.'}
                 </div>
               ) : (
                 alvosOrdenados.map((p) => {
@@ -295,7 +349,10 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
                     <button
                       key={p.id}
                       type="button"
-                      onClick={() => setAlvoSelecionadoId(p.id)}
+                      onClick={() => {
+                        setAlvoSelecionadoId(p.id);
+                        setMostrarAvisoMorteEterna(true);
+                      }}
                       className={`w-full text-left p-2.5 rounded-xs border flex items-center justify-between gap-3 cursor-pointer transition-all ${
                         selecionado
                           ? 'bg-purple-950/60 border-purple-400 text-white shadow-sm'
@@ -315,6 +372,11 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
                           {p.tipo === 'npc' && !isNpcDiab && (
                             <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase bg-[#3b151c] text-amber-300 border border-[#722f37]">
                               NPC
+                            </span>
+                          )}
+                          {p.tipo === 'jogador' && (
+                            <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase bg-[#2c1215] text-red-200 border border-[#722f37]">
+                              ⚔️ Jogador{p.jogador ? ` • ${p.jogador}` : ''}
                             </span>
                           )}
                         </div>
@@ -590,6 +652,20 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
           </button>
         </div>
       </div>
+
+      {mostrarAvisoMorteEterna && alvoCronicaSelecionado && (
+        <ModalAvisoMorteEterna
+          alvoNome={alvoCronicaSelecionado.nome || 'Cainita Sem Nome'}
+          alvoCla={alvoCronicaSelecionado.cla}
+          alvoGeracao={alvoCronicaSelecionado.geracao}
+          diableristaNome={ficha.nome || usuarioAtual.nome}
+          carregando={executandoConsumo}
+          onCancelar={() => {
+            if (!executandoConsumo) setMostrarAvisoMorteEterna(false);
+          }}
+          onConfirmar={handleConfirmarConsumoCronica}
+        />
+      )}
     </div>
   );
 };
