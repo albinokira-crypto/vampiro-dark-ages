@@ -1072,7 +1072,8 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
     diab: NonNullable<Personagem['diablerieAtiva']>,
     reduzirGeracao: boolean
   ) => {
-    if (!isMestre) return;
+    if (!podeEditar) return;
+    const autorTexto = isMestre ? `Mestre ${usuarioAtual.nome}` : usuarioAtual.nome;
     const agora = new Date();
     const hora = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     let atualizada: Personagem = reduzirGeracao
@@ -1083,7 +1084,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
       reduzirGeracao && atualizada.geracao !== ficha.geracao
         ? ` (Geração: ${ficha.geracao} → ${atualizada.geracao})`
         : '';
-    const linhaLog = `🩸 Noite de Diablerie Ativada: Alvo ${diab.alvoNome}${notaGeracao} (${hora} por Mestre ${usuarioAtual.nome})`;
+    const linhaLog = `🩸 Noite de Diablerie Ativada: Alvo ${diab.alvoNome}${notaGeracao} (${hora} por ${autorTexto})`;
 
     atualizada = {
       ...atualizada,
@@ -1108,12 +1109,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
       jogadorNome: atualizada.jogador || usuarioAtual.nome,
       tipo: 'geral',
       descricao: `Noite de Diablerie ativada: ${atualizada.nome} absorveu ${diab.alvoNome}${notaGeracao}`,
-      detalhes: `Ativado por Mestre ${usuarioAtual.nome}`,
+      detalhes: `Ativado por ${autorTexto}`,
     });
   };
 
   const handleEncerrarDiablerie = () => {
-    if (!isMestre || !ficha.diablerieAtiva) return;
+    if (!podeEditar || !ficha.diablerieAtiva) return;
+    const autorTexto = isMestre ? `Mestre ${usuarioAtual.nome}` : usuarioAtual.nome;
     const alvoNome = ficha.diablerieAtiva.alvoNome;
     if (
       !confirm(
@@ -1125,7 +1127,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
 
     const agora = new Date();
     const hora = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    const linhaLog = `☀️ Fim da Noite de Diablerie (${alvoNome}) às ${hora} por Mestre ${usuarioAtual.nome}`;
+    const linhaLog = `☀️ Fim da Noite de Diablerie (${alvoNome}) às ${hora} por ${autorTexto}`;
 
     const atualizada: Personagem = {
       ...ficha,
@@ -1150,8 +1152,34 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
       jogadorNome: atualizada.jogador || usuarioAtual.nome,
       tipo: 'geral',
       descricao: `Noite de Diablerie encerrada para ${atualizada.nome} (Alvo: ${alvoNome})`,
-      detalhes: `Encerrado por Mestre ${usuarioAtual.nome}`,
+      detalhes: `Encerrado por ${autorTexto}`,
     });
+  };
+
+  const isDisponivelParaDiablerie = Boolean(
+    ficha.tipo === 'npc' &&
+      ficha.disponivelDiablerie !== false &&
+      (ficha.disponivelDiablerie === true ||
+        `${ficha.jogador || ''} ${ficha.conceito || ''}`.toLowerCase().includes('diablerie'))
+  );
+
+  const handleToggleDisponivelDiablerie = () => {
+    if (!isMestre || ficha.tipo !== 'npc') return;
+    const novoStatus = !isDisponivelParaDiablerie;
+    const atualizada: Personagem = {
+      ...ficha,
+      disponivelDiablerie: novoStatus,
+      updatedAt: new Date().toISOString(),
+    };
+    setFicha(atualizada);
+    onSalvar(atualizada);
+    setHasChanges(false);
+    setSucessoXP(
+      novoStatus
+        ? `🩸 "${atualizada.nome}" liberado para seleção de Diablerie pelos jogadores.`
+        : `🔒 "${atualizada.nome}" removido da seleção de Diablerie dos jogadores.`
+    );
+    setTimeout(() => setSucessoXP(null), 4000);
   };
 
   const listaQD = ficha.qualidadesDefeitos || [];
@@ -2315,8 +2343,28 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                 )
               )}
 
-              {/* Controle Exclusivo do Mestre: Ativar / Encerrar Noite de Diablerie */}
-              {usuarioAtual.role === 'mestre' && (
+              {/* Controle Exclusivo do Mestre em NPCs: Liberar/Ocultar como Alvo para Diablerie dos jogadores */}
+              {usuarioAtual.role === 'mestre' && isNpc && (
+                <button
+                  type="button"
+                  onClick={handleToggleDisponivelDiablerie}
+                  title={
+                    isDisponivelParaDiablerie
+                      ? 'NPC visível para os jogadores ativarem Diablerie. Clique para ocultar.'
+                      : 'Clique para liberar este NPC na lista de Diablerie dos jogadores.'
+                  }
+                  className={`px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all border ${
+                    isDisponivelParaDiablerie
+                      ? 'bg-purple-950 text-purple-200 border-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.35)]'
+                      : 'bg-[#1a1014] text-[#a89f91] border-[#3b181b] hover:border-purple-600 hover:text-purple-200'
+                  }`}
+                >
+                  <span>🩸 {isDisponivelParaDiablerie ? 'Alvo Diablerie (Ativo)' : 'Liberar p/ Diablerie'}</span>
+                </button>
+              )}
+
+              {/* Controle de Diablerie: Ativar / Encerrar Noite de Diablerie (Mestre e Jogador dono da ficha) */}
+              {podeEditar && (
                 ficha.diablerieAtiva ? (
                   <button
                     type="button"
@@ -2331,7 +2379,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   <button
                     type="button"
                     onClick={() => setModalDiablerieMestreAberto(true)}
-                    title="Ativar Noite de Diablerie nesta ficha (Exclusivo Mestre)"
+                    title="Ativar Noite de Diablerie nesta ficha"
                     className="px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider text-purple-200 bg-[#23102b] hover:bg-purple-900 border border-purple-700/80 flex items-center gap-1.5 cursor-pointer transition-all shadow-sm"
                   >
                     <Skull className="w-3.5 h-3.5 text-purple-400" />
@@ -2394,7 +2442,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                 <ShoppingBag className="w-3.5 h-3.5" />
                 <span>Absorver com XP</span>
               </button>
-              {usuarioAtual.role === 'mestre' && (
+              {podeEditar && (
                 <button
                   type="button"
                   onClick={handleEncerrarDiablerie}
@@ -6466,8 +6514,8 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
         />
       )}
 
-      {/* Modal Ativar Noite de Diablerie (Exclusivo Mestre) */}
-      {modalDiablerieMestreAberto && isMestre && (
+      {/* Modal Ativar Noite de Diablerie (Mestre ou Jogador dono da ficha) */}
+      {modalDiablerieMestreAberto && podeEditar && (
         <ModalAtivarDiablerieMestre
           ficha={ficha}
           usuarioAtual={usuarioAtual}

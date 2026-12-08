@@ -1,6 +1,6 @@
-﻿{
-    "version": "v1.28.0",
-    "versionCode": 1280,
-    "updatedAt": "2026-12-07T19:58:00.000Z",
-    "changelog": "feat: mecânica completa de Noite de Diablerie (bônus temporários em roxo + compra definitiva com XP pelo custo de Pontos Bônus) e opção NPC Diablerie no gerador"
+{
+    "version": "v1.29.0",
+    "versionCode": 1290,
+    "updatedAt": "2026-12-08T00:25:00.000Z",
+    "changelog": "feat: libera ativação e encerramento da Noite de Diablerie para o jogador (listando apenas NPCs marcados para Diablerie) e adiciona toggle de liberação na ficha de NPCs"
 }

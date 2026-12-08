@@ -1135,6 +1135,30 @@ export const storageService = {
     return null;
   },
 
+  async carregarNpcsDiablerie(usuarioId: string): Promise<Personagem[]> {
+    try {
+      const res = await fetch(
+        `/api/npcs-diablerie?usuarioId=${encodeURIComponent(usuarioId)}&_t=${Date.now()}`,
+        {
+          cache: 'no-store',
+          headers: {
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache',
+          },
+        }
+      );
+      if (res.ok) {
+        const dados = await res.json();
+        if (Array.isArray(dados)) {
+          return dados.map(normalizarPersonagem);
+        }
+      }
+    } catch {
+      // Offline fallback
+    }
+    return [];
+  },
+
   async salvarPersonagem(personagem: Personagem): Promise<void> {
     const todos = this.getPersonagens();
     const idx = todos.findIndex((p) => p.id === personagem.id);

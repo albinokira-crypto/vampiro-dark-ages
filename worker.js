@@ -441,6 +441,52 @@ export default {
           return jsonResponse(personagens);
         }
 
+        // 8.0.5. LISTAR APENAS NPCs LIBERADOS PARA DIABLERIE (Sem vazar outros NPCs nem biografias secretas)
+        if (url.pathname === '/api/npcs-diablerie' && request.method === 'GET') {
+          const usuarioId = url.searchParams.get('usuarioId');
+          if (!usuarioId) {
+            return jsonResponse([]);
+          }
+          const usuarioValido = await db.prepare('SELECT id FROM usuarios WHERE id = ?').bind(usuarioId).first();
+          if (!usuarioValido) {
+            return jsonResponse([]);
+          }
+
+          const { results } = await db.prepare('SELECT dados FROM personagens ORDER BY atualizadoEm DESC').all();
+          const npcsDiablerie = (results || [])
+            .map((r) => {
+              try {
+                return JSON.parse(r.dados);
+              } catch {
+                return null;
+              }
+            })
+            .filter((p) => {
+              if (!p || p.tipo !== 'npc') return false;
+              if (p.disponivelDiablerie === false) return false;
+              if (p.disponivelDiablerie === true) return true;
+              const txt = `${p.jogador || ''} ${p.conceito || ''}`.toLowerCase();
+              return txt.includes('diablerie');
+            })
+            .map((p) => ({
+              id: p.id,
+              usuarioId: p.usuarioId,
+              usuarioNome: p.usuarioNome,
+              tipo: p.tipo,
+              nome: p.nome,
+              jogador: p.jogador || '',
+              cla: p.cla || '',
+              geracao: p.geracao || '',
+              conceito: p.conceito || '',
+              disponivelDiablerie: true,
+              atributos: p.atributos || {},
+              habilidades: p.habilidades || {},
+              disciplinas: Array.isArray(p.disciplinas) ? p.disciplinas : [],
+            }));
+
+          return jsonResponse(npcsDiablerie);
+        }
+
         // 8.1. PERSONAGEM ÚNICO (BUSCAR ATUALIZADO EM TEMPO REAL)
         if (url.pathname.startsWith('/api/personagens/') && request.method === 'GET') {
           const id = url.pathname.replace('/api/personagens/', '');

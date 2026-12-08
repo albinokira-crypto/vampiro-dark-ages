@@ -957,6 +957,7 @@ export function gerarNpcElaborado1E(
     usuarioId: mestre.id,
     usuarioNome: mestre.nome,
     tipo: 'npc',
+    disponivelDiablerie: isNpcDiablerie,
     createdAt: nowIso,
     updatedAt: nowIso,
     nome: nomeGerado,

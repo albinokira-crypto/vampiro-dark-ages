@@ -23,9 +23,11 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
   onFechar,
   onAtivar,
 }) => {
+  const isMestre = usuarioAtual.role === 'mestre';
   const [aba, setAba] = useState<'cronica' | 'manual'>('cronica');
+  const [carregandoAlvos, setCarregandoAlvos] = useState<boolean>(!isMestre);
   const [personagens, setPersonagens] = useState<Personagem[]>(() =>
-    storageService.getPersonagens().filter((p) => p.id !== ficha.id)
+    isMestre ? storageService.getPersonagens().filter((p) => p.id !== ficha.id) : []
   );
   const [busca, setBusca] = useState('');
   const [alvoSelecionadoId, setAlvoSelecionadoId] = useState<string>('');
@@ -55,15 +57,24 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
 
   useEffect(() => {
     let ativo = true;
-    storageService.sincronizarPersonagensRemotos(usuarioAtual).then((lista) => {
-      if (ativo && Array.isArray(lista)) {
-        setPersonagens(lista.filter((p) => p.id !== ficha.id));
-      }
-    });
+    if (isMestre) {
+      storageService.sincronizarPersonagensRemotos(usuarioAtual).then((lista) => {
+        if (ativo && Array.isArray(lista)) {
+          setPersonagens(lista.filter((p) => p.id !== ficha.id));
+        }
+      });
+    } else {
+      storageService.carregarNpcsDiablerie(usuarioAtual.id).then((lista) => {
+        if (ativo) {
+          setPersonagens(lista.filter((p) => p.id !== ficha.id));
+          setCarregandoAlvos(false);
+        }
+      });
+    }
     return () => {
       ativo = false;
     };
-  }, [usuarioAtual, ficha.id]);
+  }, [usuarioAtual, ficha.id, isMestre]);
 
   // Ordena NPCs de Diablerie primeiro, depois NPCs, depois personagens de jogadores
   const alvosOrdenados = useMemo(() => {
@@ -81,7 +92,7 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
 
     const prioridade = (p: Personagem) => {
       const txt = `${p.jogador || ''} ${p.conceito || ''}`.toLowerCase();
-      if (txt.includes('diablerie')) return 0;
+      if (p.disponivelDiablerie || txt.includes('diablerie')) return 0;
       if (p.tipo === 'npc') return 1;
       return 2;
     };
@@ -199,7 +210,7 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
             <Skull className="w-5 h-5 text-purple-400" />
             <div>
               <h3 className="text-base sm:text-lg font-gothic font-bold text-purple-200 uppercase tracking-wider">
-                Ativar Noite de Diablerie (Exclusivo Mestre)
+                Ativar Noite de Diablerie
               </h3>
               <p className="text-xs text-[#a89f91]">
                 Diablerista: <strong className="text-white">{ficha.nome}</strong> ({ficha.cla || 'Sem Clã'} • {ficha.geracao})
@@ -215,34 +226,41 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
           </button>
         </div>
 
-        {/* Alternador: Alvo da Crônica vs Alvo Avulso */}
-        <div className="grid grid-cols-2 bg-[#1a0d14] p-1 rounded-xs border border-[#3b181b]">
-          <button
-            type="button"
-            onClick={() => setAba('cronica')}
-            className={`py-1.5 text-xs font-gothic uppercase tracking-wider rounded-xs cursor-pointer transition-colors ${
-              aba === 'cronica'
-                ? 'bg-purple-800 text-white font-bold shadow-xs'
-                : 'text-[#a89f91] hover:text-white'
-            }`}
-          >
-            Selecionar da Crônica / NPCs
-          </button>
-          <button
-            type="button"
-            onClick={() => setAba('manual')}
-            className={`py-1.5 text-xs font-gothic uppercase tracking-wider rounded-xs cursor-pointer transition-colors ${
-              aba === 'manual'
-                ? 'bg-purple-800 text-white font-bold shadow-xs'
-                : 'text-[#a89f91] hover:text-white'
-            }`}
-          >
-            Preencher Alvo Avulso
-          </button>
-        </div>
+        {/* Alternador: Alvo da Crônica vs Alvo Avulso (Avulso exclusivo do Mestre) */}
+        {isMestre && (
+          <div className="grid grid-cols-2 bg-[#1a0d14] p-1 rounded-xs border border-[#3b181b]">
+            <button
+              type="button"
+              onClick={() => setAba('cronica')}
+              className={`py-1.5 text-xs font-gothic uppercase tracking-wider rounded-xs cursor-pointer transition-colors ${
+                aba === 'cronica'
+                  ? 'bg-purple-800 text-white font-bold shadow-xs'
+                  : 'text-[#a89f91] hover:text-white'
+              }`}
+            >
+              Selecionar da Crônica / NPCs
+            </button>
+            <button
+              type="button"
+              onClick={() => setAba('manual')}
+              className={`py-1.5 text-xs font-gothic uppercase tracking-wider rounded-xs cursor-pointer transition-colors ${
+                aba === 'manual'
+                  ? 'bg-purple-800 text-white font-bold shadow-xs'
+                  : 'text-[#a89f91] hover:text-white'
+              }`}
+            >
+              Preencher Alvo Avulso
+            </button>
+          </div>
+        )}
 
-        {aba === 'cronica' ? (
+        {(!isMestre || aba === 'cronica') ? (
           <div className="space-y-3">
+            {!isMestre && (
+              <div className="text-[11px] text-purple-200 bg-purple-950/30 border border-purple-800/60 px-3 py-2 rounded-xs">
+                Selecione abaixo um dos <strong>NPCs disponibilizados pelo Mestre para Diablerie</strong>:
+              </div>
+            )}
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-[#706456] absolute left-3 top-2.5" />
               <input
@@ -255,14 +273,23 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
             </div>
 
             <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-              {alvosOrdenados.length === 0 ? (
+              {carregandoAlvos ? (
+                <div className="p-4 text-center text-xs text-purple-300 italic bg-[#160c11] rounded-xs border border-[#2d1217]">
+                  Carregando NPCs disponibilizados para Diablerie...
+                </div>
+              ) : alvosOrdenados.length === 0 ? (
                 <div className="p-4 text-center text-xs text-[#8e8273] italic bg-[#160c11] rounded-xs border border-[#2d1217]">
-                  Nenhuma ficha disponível na crônica. Use a aba &quot;Preencher Alvo Avulso&quot; ou gere um NPC Diablerie no painel.
+                  {isMestre
+                    ? 'Nenhuma ficha disponível na crônica. Use a aba "Preencher Alvo Avulso" ou gere um NPC Diablerie no painel.'
+                    : 'Nenhum NPC foi colocado pelo Mestre para Diablerie no momento.'}
                 </div>
               ) : (
                 alvosOrdenados.map((p) => {
                   const selecionado = alvoSelecionadoId === p.id;
-                  const isNpcDiab = `${p.jogador || ''} ${p.conceito || ''}`.toLowerCase().includes('diablerie');
+                  const isNpcDiab = Boolean(
+                    p.disponivelDiablerie ||
+                      `${p.jogador || ''} ${p.conceito || ''}`.toLowerCase().includes('diablerie')
+                  );
 
                   return (
                     <button

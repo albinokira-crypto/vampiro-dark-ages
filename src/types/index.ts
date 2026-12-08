@@ -370,6 +370,8 @@ export interface Personagem {
 
   // Diablerie Ativa (Noite da Diablerie: herança temporária de atributos, habilidades e disciplinas)
   diablerieAtiva?: DiablerieAtiva | null;
+  // Marcação do Mestre para disponibilizar este NPC como vítima na seleção de Diablerie dos jogadores
+  disponivelDiablerie?: boolean;
 
   // SEÇÃO 2: EXPERIÊNCIA, COMBATE E LAÇOS
   xp: {
