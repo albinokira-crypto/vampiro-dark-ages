@@ -1,6 +1,6 @@
 {
-    "version": "v1.30.0",
-    "versionCode": 1300,
-    "updatedAt": "2026-12-08T00:25:00.000Z",
-    "changelog": "feat: libera ativação e encerramento da Noite de Diablerie para o jogador (listando apenas NPCs marcados para Diablerie) e adiciona toggle de liberação na ficha de NPCs"
+    "version": "v1.31.0",
+    "versionCode": 1310,
+    "updatedAt": "2026-12-08T02:10:00.000Z",
+    "changelog": "feat: adiciona borda negra na foto para cainitas com alma manchada por Diablerie e qualidade Diablerie Oculta (3 pts)"
 }

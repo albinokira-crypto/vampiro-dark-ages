@@ -259,3 +259,46 @@ export function aplicarReducaoGeracaoDiablerie(ficha: Personagem): Personagem {
     pontosDeSangueMax: infoNova.reservaSangueMax,
   };
 }
+
+function normalizarTextoSimples(txt?: string): string {
+  return (txt || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Verifica se o personagem possui a qualidade "Diablerie Oculta" em sua ficha.
+ */
+export function possuiDiablerieOculta(ficha?: Personagem | null): boolean {
+  if (!ficha?.qualidadesDefeitos || !Array.isArray(ficha.qualidadesDefeitos)) return false;
+  return ficha.qualidadesDefeitos.some((q) => {
+    if (q.tipo !== 'qualidade') return false;
+    const nome = normalizarTextoSimples(q.nome);
+    return nome === 'diablerie oculta' || nome.includes('diablerie oculta');
+  });
+}
+
+/**
+ * Indica se o personagem já cometeu Diablerie na crônica (permanente após a primeira absorção).
+ */
+export function cometeuDiablerie(ficha?: Personagem | null): boolean {
+  if (!ficha) return false;
+  if (ficha.almaManchadaDiablerie === false) return false;
+  if (ficha.almaManchadaDiablerie || ficha.diablerieAtiva) return true;
+  const hist = normalizarTextoSimples(ficha.xp?.historico);
+  return (
+    hist.includes('noite de diablerie ativada') ||
+    hist.includes('fim da noite de diablerie')
+  );
+}
+
+/**
+ * Determina se a borda negra de alma manchada deve aparecer na foto do personagem:
+ * verdadeira quando ele cometeu Diablerie e NÃO possui a qualidade "Diablerie Oculta".
+ */
+export function temAlmaManchadaDiablerieVisivel(ficha?: Personagem | null): boolean {
+  if (!cometeuDiablerie(ficha)) return false;
+  return !possuiDiablerieOculta(ficha);
+}

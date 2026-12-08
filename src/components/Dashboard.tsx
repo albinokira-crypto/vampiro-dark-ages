@@ -37,6 +37,7 @@ import {
   getIconeAtalho,
   podeExibirAtalho,
 } from '../data/atalhosCard';
+import { temAlmaManchadaDiablerieVisivel } from '../data/diablerie';
 
 interface DashboardProps {
   usuarioAtual: User;
@@ -638,6 +639,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             nome={p.nome}
                             tamanho="sm"
                             podeEditar={false}
+                            almaManchada={temAlmaManchadaDiablerieVisivel(p)}
                           />
                         </div>
 

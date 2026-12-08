@@ -461,6 +461,9 @@ export function normalizarPersonagem(p: Personagem): Personagem {
         ? copia.diablerieAtiva.disciplinas
         : [],
     };
+    if (copia.almaManchadaDiablerie !== false) {
+      copia.almaManchadaDiablerie = true;
+    }
   } else if (copia.diablerieAtiva === null) {
     delete copia.diablerieAtiva;
   }

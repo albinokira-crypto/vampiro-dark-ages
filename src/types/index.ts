@@ -37,6 +37,7 @@ export interface CargoElisio {
   ocupanteNatureza?: string;
   ocupanteComportamento?: string;
   ocupanteSenhor?: string;
+  ocupanteAlmaManchada?: boolean;
 }
 
 export interface DadosElisio {
@@ -381,6 +382,8 @@ export interface Personagem {
   disponivelDiablerie?: boolean;
   // Marcação definitiva de Morte Eterna por Diablerie (inutiliza a ficha para jogo e mostra card de caveira)
   morteFinalDiablerie?: MorteFinalDiablerie | null;
+  // Marcação permanente de que o Cainita já cometeu Diablerie (exibe borda negra na foto, salvo se tiver Diablerie Oculta)
+  almaManchadaDiablerie?: boolean;
 
   // SEÇÃO 2: EXPERIÊNCIA, COMBATE E LAÇOS
   xp: {

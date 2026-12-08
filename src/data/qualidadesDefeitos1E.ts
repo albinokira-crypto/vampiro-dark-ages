@@ -750,6 +750,13 @@ export const QUALIDADES_DEFEITOS_1E: ModeloQualidadeDefeito[] = [
     descricao: 'Sua Vitae é excepcionalmente rica, equivalendo a 1 geração inferior para uso de sangue.',
   },
   {
+    nome: 'Diablerie Oculta',
+    tipo: 'qualidade',
+    categoria: 'sobrenatural',
+    pontos: 3,
+    descricao: 'Um véu sobrenatural oculta permanentemente as veias negras da Diablerie em sua aura, impedindo que a mácula da alma seja percebida por outros Cainitas ou por Auspícios.',
+  },
+  {
     nome: 'Espírito Guardião',
     tipo: 'qualidade',
     categoria: 'sobrenatural',
@@ -920,7 +927,18 @@ export function getCatalogoQualidadesDefeitos(
     Array.isArray(config.catalogoQualidadesDefeitos) &&
     config.catalogoQualidadesDefeitos.length > 0
   ) {
-    return config.catalogoQualidadesDefeitos;
+    const jaTemDiablerieOculta = config.catalogoQualidadesDefeitos.some(
+      (q) => q.nome?.trim().toLowerCase() === 'diablerie oculta'
+    );
+    if (jaTemDiablerieOculta) {
+      return config.catalogoQualidadesDefeitos;
+    }
+    const diablerieOculta = QUALIDADES_DEFEITOS_1E.find(
+      (q) => q.nome.toLowerCase() === 'diablerie oculta'
+    );
+    return diablerieOculta
+      ? [...config.catalogoQualidadesDefeitos, diablerieOculta]
+      : config.catalogoQualidadesDefeitos;
   }
   return QUALIDADES_DEFEITOS_1E;
 }

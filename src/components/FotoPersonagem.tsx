@@ -10,6 +10,7 @@ interface FotoPersonagemProps {
   onFotoRemover?: () => void;
   tamanho?: 'sm' | 'md' | 'lg';
   className?: string;
+  almaManchada?: boolean;
 }
 
 export const FotoPersonagem: React.FC<FotoPersonagemProps> = ({
@@ -20,6 +21,7 @@ export const FotoPersonagem: React.FC<FotoPersonagemProps> = ({
   onFotoRemover,
   tamanho = 'md',
   className = '',
+  almaManchada = false,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [comprimindo, setComprimindo] = useState(false);
@@ -74,8 +76,16 @@ export const FotoPersonagem: React.FC<FotoPersonagemProps> = ({
       />
 
       <div
-        className={`relative ${dimensoes} rounded-sm overflow-hidden border-2 border-[#522228] bg-[#140e11] shadow-[0_4px_15px_rgba(0,0,0,0.6)] flex items-center justify-center group`}
+        title={almaManchada ? 'Alma manchada pela Diablerie' : undefined}
+        className={`relative ${dimensoes} rounded-sm overflow-hidden bg-[#140e11] flex items-center justify-center group transition-all ${
+          almaManchada
+            ? 'border-[3px] border-black ring-2 ring-black shadow-[0_0_22px_6px_rgba(0,0,0,0.98)]'
+            : 'border-2 border-[#522228] shadow-[0_4px_15px_rgba(0,0,0,0.6)]'
+        }`}
       >
+        {almaManchada && (
+          <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_14px_5px_rgba(0,0,0,0.88)] ring-1 ring-inset ring-black z-[5]" />
+        )}
         {foto ? (
           <img
             src={foto}

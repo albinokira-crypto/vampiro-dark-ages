@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { comprimirImagem } from '../utils/imageCompressor';
 import { storageService, DADOS_ELISIO_PADRAO } from '../services/storage';
+import { temAlmaManchadaDiablerieVisivel } from '../data/diablerie';
 
 interface InfoOcupanteExibicao {
   id?: string;
@@ -37,6 +38,7 @@ interface InfoOcupanteExibicao {
   comportamento?: string;
   senhor?: string;
   personagemCompleto?: Personagem;
+  almaManchadaVisivel?: boolean;
 }
 
 interface PainelElisioProps {
@@ -200,6 +202,7 @@ export const PainelElisio: React.FC<PainelElisioProps> = ({
           ocupanteNatureza: undefined,
           ocupanteComportamento: undefined,
           ocupanteSenhor: undefined,
+          ocupanteAlmaManchada: undefined,
         };
       }
 
@@ -219,6 +222,7 @@ export const PainelElisio: React.FC<PainelElisioProps> = ({
         ocupanteNatureza: pAlvo.natureza || '',
         ocupanteComportamento: pAlvo.comportamento || '',
         ocupanteSenhor: pAlvo.senhor || '',
+        ocupanteAlmaManchada: temAlmaManchadaDiablerieVisivel(pAlvo),
       };
     });
 
@@ -263,6 +267,7 @@ export const PainelElisio: React.FC<PainelElisioProps> = ({
           comportamento: live.comportamento,
           senhor: live.senhor,
           personagemCompleto: live,
+          almaManchadaVisivel: temAlmaManchadaDiablerieVisivel(live),
         };
       }
     }
@@ -284,6 +289,7 @@ export const PainelElisio: React.FC<PainelElisioProps> = ({
         natureza: cargo.ocupanteNatureza,
         comportamento: cargo.ocupanteComportamento,
         senhor: cargo.ocupanteSenhor,
+        almaManchadaVisivel: Boolean(cargo.ocupanteAlmaManchada),
       };
     }
 
@@ -356,12 +362,20 @@ export const PainelElisio: React.FC<PainelElisioProps> = ({
                 setOcupanteModalDetalhes({ info, cargoNome: cargo.cargo });
               }
             }}
-            className={`w-12 h-14 rounded-xs border-2 overflow-hidden bg-[#120a0e] shrink-0 flex items-center justify-center transition-all ${
+            className={`w-12 h-14 rounded-xs overflow-hidden bg-[#120a0e] shrink-0 flex items-center justify-center transition-all ${
               info
-                ? 'cursor-pointer border-[#8b0000] hover:scale-105 hover:border-[#d4af37] shadow-[0_0_10px_rgba(239,68,68,0.35)]'
-                : 'border-[#2d1217]'
+                ? info.almaManchadaVisivel
+                  ? 'cursor-pointer border-[3px] border-black ring-2 ring-black hover:scale-105 shadow-[0_0_18px_4px_rgba(0,0,0,0.98)]'
+                  : 'cursor-pointer border-2 border-[#8b0000] hover:scale-105 hover:border-[#d4af37] shadow-[0_0_10px_rgba(239,68,68,0.35)]'
+                : 'border-2 border-[#2d1217]'
             }`}
-            title={info ? `Clique para ler a história de ${info.nome}` : 'Cargo vago no Elísio'}
+            title={
+              info
+                ? info.almaManchadaVisivel
+                  ? `${info.nome} • Alma manchada pela Diablerie (clique para ler a história)`
+                  : `Clique para ler a história de ${info.nome}`
+                : 'Cargo vago no Elísio'
+            }
           >
             {info && info.foto ? (
               <img
@@ -1064,7 +1078,14 @@ export const PainelElisio: React.FC<PainelElisioProps> = ({
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
               {/* Topo com Foto e Identificação */}
               <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 bg-[#180e13] p-4 rounded-xs border border-[#2d1217]">
-                <div className="w-28 h-36 rounded-xs overflow-hidden border-2 border-[#522228] bg-[#0c0709] shrink-0 shadow-lg flex items-center justify-center">
+                <div
+                  title={ocupanteModalDetalhes.info.almaManchadaVisivel ? 'Alma manchada pela Diablerie' : undefined}
+                  className={`w-28 h-36 rounded-xs overflow-hidden bg-[#0c0709] shrink-0 flex items-center justify-center ${
+                    ocupanteModalDetalhes.info.almaManchadaVisivel
+                      ? 'border-[3px] border-black ring-2 ring-black shadow-[0_0_22px_6px_rgba(0,0,0,0.98)]'
+                      : 'border-2 border-[#522228] shadow-lg'
+                  }`}
+                >
                   {ocupanteModalDetalhes.info.foto ? (
                     <img
                       src={ocupanteModalDetalhes.info.foto}

@@ -69,6 +69,7 @@ import { CaveiraOssosX } from './CaveiraOssosX';
 import {
   aplicarReducaoGeracaoDiablerie,
   getDisciplinasExibidasDiablerie,
+  temAlmaManchadaDiablerieVisivel,
 } from '../data/diablerie';
 import { obterValoresIniciaisTraços } from '../data/calculosPontosBonus';
 import {
@@ -1092,6 +1093,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
     atualizada = {
       ...atualizada,
       diablerieAtiva: diab,
+      almaManchadaDiablerie: true,
       xp: {
         ...atualizada.xp,
         historico: linhaLog + (atualizada.xp?.historico ? '\n' + atualizada.xp.historico : ''),
@@ -2654,6 +2656,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   onFotoChange={(base64) => updateFicha((prev) => ({ ...prev, foto: base64 }))}
                   onFotoRemover={() => updateFicha((prev) => ({ ...prev, foto: undefined }))}
                   tamanho="md"
+                  almaManchada={temAlmaManchadaDiablerieVisivel(ficha)}
                 />
               </div>
 
