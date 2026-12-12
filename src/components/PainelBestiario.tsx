@@ -110,14 +110,6 @@ function migrarInstanciasLegadas(lista: InstanciaBestiarioAtiva[]): InstanciaBes
   });
 }
 
-function agruparEmLinhasDe4<T>(itens: T[]): T[][] {
-  const linhas: T[][] = [];
-  for (let i = 0; i < itens.length; i += 4) {
-    linhas.push(itens.slice(i, i + 4));
-  }
-  return linhas;
-}
-
 export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
   config,
   onConfigChange,
@@ -245,13 +237,12 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
         iniciativa: 1,
         esquiva: 1,
         absorcao: 0,
-        deltaPotencia: 0,
+        potenciaAtual: 0,
       };
     }
 
     const rapOrig = obterNivelDisciplina(modeloAberto.disciplinasOuPoderes, 'Rapidez');
     const fortOrig = obterNivelDisciplina(modeloAberto.disciplinasOuPoderes, 'Fortitude');
-    const potOrig = obterNivelDisciplina(modeloAberto.disciplinasOuPoderes, 'Potência');
 
     const rapAtual = obterNivelDisciplina(disciplinasAtuais, 'Rapidez');
     const fortAtual = obterNivelDisciplina(disciplinasAtuais, 'Fortitude');
@@ -261,7 +252,7 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
       iniciativa: Math.max(1, modeloAberto.iniciativaDados + (rapAtual - rapOrig)),
       esquiva: modeloAberto.esquivaDados,
       absorcao: Math.max(0, modeloAberto.absorcaoDados + (fortAtual - fortOrig)),
-      deltaPotencia: potAtual - potOrig,
+      potenciaAtual: potAtual,
     };
   }, [modeloAberto, disciplinasAtuais]);
 
@@ -354,11 +345,6 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
     setNovaDisciplinaNivel(1);
     setFormAddDisciplinaAberto(false);
   };
-
-  const linhasDisciplinas = useMemo(
-    () => agruparEmLinhasDe4(disciplinasAtuais),
-    [disciplinasAtuais]
-  );
 
   const criaturasFiltradas = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -765,9 +751,8 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                 <div className="flex flex-col space-y-2">
                   {modeloAberto.ataques.map((atk) => {
                     const isAgravado = atk.tipoDano === 'Agravado';
-                    const paradaCalculada = ataqueRecebePotencia(atk)
-                      ? Math.max(1, atk.paradaDados + atalhosCalculados.deltaPotencia)
-                      : atk.paradaDados;
+                    const usaPotencia =
+                      ataqueRecebePotencia(atk) && atalhosCalculados.potenciaAtual > 0;
 
                     return (
                       <div
@@ -780,8 +765,16 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
 
                         <div className="flex items-center gap-1.5 font-mono text-[11px] sm:text-xs shrink-0 whitespace-nowrap">
                           <span className="px-2 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-sky-300 font-bold">
-                            {paradaCalculada} D10
+                            {atk.paradaDados} D10
                           </span>
+                          {usaPotencia && (
+                            <span
+                              title="Sucessos automáticos de Potência no dano"
+                              className="px-2 py-0.5 bg-[#2a1016] border border-red-800/70 rounded-xs text-red-300 font-bold"
+                            >
+                              + {atalhosCalculados.potenciaAtual} Pot
+                            </span>
+                          )}
                           <span className="px-2 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-[#d4af37] font-bold">
                             Dif {atk.dificuldade}
                           </span>
@@ -906,25 +899,21 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                     Nenhuma disciplina ou poder ativo neste inimigo.
                   </p>
                 ) : (
-                  <div className="space-y-2 min-w-0">
-                    {linhasDisciplinas.map((grupo, gIdx) => (
-                      <div key={gIdx} className="flex flex-wrap gap-2 min-w-0">
-                        {grupo.map((pod) => (
-                          <button
-                            key={pod.nome}
-                            type="button"
-                            onClick={() => setPoderSelecionadoNome(pod.nome)}
-                            className="bg-[#1a0d16] hover:bg-[#2a1324] border border-purple-700/60 hover:border-purple-400 rounded-xs px-3 py-1.5 flex items-center gap-2 cursor-pointer transition-all shadow-xs max-w-full whitespace-nowrap overflow-hidden"
-                          >
-                            <span className="text-xs font-bold text-purple-200 truncate">
-                              {pod.nome}
-                            </span>
-                            <span className="font-mono text-xs font-black text-[#d4af37] shrink-0">
-                              {pod.nivel}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
+                  <div className="grid grid-cols-3 gap-2 min-w-0">
+                    {disciplinasAtuais.map((pod) => (
+                      <button
+                        key={pod.nome}
+                        type="button"
+                        onClick={() => setPoderSelecionadoNome(pod.nome)}
+                        className="w-full min-w-0 bg-[#1a0d16] hover:bg-[#2a1324] border border-purple-700/60 hover:border-purple-400 rounded-xs px-2.5 py-1.5 flex items-center justify-between gap-1.5 cursor-pointer transition-all shadow-xs whitespace-nowrap overflow-hidden"
+                      >
+                        <span className="text-[11px] sm:text-xs font-bold text-purple-200 truncate min-w-0">
+                          {pod.nome}
+                        </span>
+                        <span className="font-mono text-[11px] sm:text-xs font-black text-[#d4af37] shrink-0">
+                          {pod.nivel}
+                        </span>
+                      </button>
                     ))}
                   </div>
                 )}

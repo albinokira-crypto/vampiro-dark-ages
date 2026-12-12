@@ -1,6 +1,6 @@
 {
-    "version": "v1.35.0",
-    "versionCode": 1350,
-    "updatedAt": "2026-12-12T03:05:00.000Z",
-    "changelog": "feat: refina ficha do Bestiário (caveira ao lado do nome, D10, Normal, vitalidade abaixo do ataque, até 4 disciplinas editáveis c/ recálculo automático), corrige scroll de Características, remove Combate & XP e oculta foto fora de Características"
+    "version": "v1.36.0",
+    "versionCode": 1360,
+    "updatedAt": "2026-12-12T03:20:00.000Z",
+    "changelog": "fix(bestiario): organiza card de disciplinas em 3 por linha e exibe Potência como sucessos automáticos separados dos dados de ataque"
 }
