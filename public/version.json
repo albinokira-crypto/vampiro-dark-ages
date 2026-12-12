@@ -1,6 +1,6 @@
 {
-    "version": "v1.38.0",
-    "versionCode": 1380,
-    "updatedAt": "2026-12-12T04:05:00.000Z",
-    "changelog": "fix(bestiario): move Força de Vontade para o topo ao lado de Voltar, adiciona Ataque nos atalhos ao lado de Iniciativa e restaura ataques em linha única"
+    "version": "v1.39.0",
+    "versionCode": 1390,
+    "updatedAt": "2026-12-12T04:18:00.000Z",
+    "changelog": "feat(bestiario): exibe dano real (Garra For+2, Mordida For+1, Arma For+arma) + Potência e seletor de arma com dificuldade automática na ficha do monstro"
 }

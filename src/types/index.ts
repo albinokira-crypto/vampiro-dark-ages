@@ -174,6 +174,7 @@ export interface InstanciaBestiarioAtiva {
   nivelAmeaca: CriaturaBestiarioModelo['nivelAmeaca'];
   vitalidade: NivelVitalidade[];
   disciplinas?: PoderBestiarioItem[];
+  armaSelecionadaNome?: string;
   forcaDeVontadeAtual: number;
   recursoAtual?: number;
   notasCombate?: string;

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type {
   AtaqueBestiarioItem,
+  CatalogoArmaItem,
   CategoriaBestiario,
   ConfiguracaoMesa,
   CriaturaBestiarioModelo,
@@ -25,6 +26,7 @@ import {
   CATEGORIAS_BESTIARIO_INFO,
   listarNomesDisciplinasBestiario,
 } from '../data/bestiario1E';
+import { ARMAS_CATALOGO_1E, calcularDanoArma } from '../data/combate1E';
 import { storageService } from '../services/storage';
 import { VitalidadeSelector } from './VitalidadeSelector';
 import { CaveiraOssosX } from './CaveiraOssosX';
@@ -72,6 +74,66 @@ function ataqueRecebePotencia(atk: AtaqueBestiarioItem): boolean {
 
 function limparNomeAtaque(nome: string): string {
   return (nome || '').replace(/\s*\(\+\s*Pot[êe]ncia\s*\d+\)/gi, '').trim();
+}
+
+function extrairForcaModelo(atributosResumo: string): number | null {
+  const match = (atributosResumo || '').match(/\bFor\s+(\d+)/i);
+  return match ? parseInt(match[1], 10) : null;
+}
+
+function ehAtaqueComArma(atk: AtaqueBestiarioItem): boolean {
+  const n = normalizarNomeSimples(limparNomeAtaque(atk.nome));
+  return (
+    n.includes('ataque com armas') ||
+    n.includes('armas brancas') ||
+    n.includes('arma /') ||
+    n.includes('ataque / arma') ||
+    n.includes('armas espectrais') ||
+    n.includes('espada')
+  );
+}
+
+function obterArmaPadraoParaAtaque(
+  atk: AtaqueBestiarioItem,
+  catalogo: CatalogoArmaItem[]
+): CatalogoArmaItem | null {
+  const n = normalizarNomeSimples(limparNomeAtaque(atk.nome));
+  if (n.includes('artefato arcano') || n.includes('duplicado') || n.includes('klaive')) {
+    return null;
+  }
+  const buscar = (alvo: string) =>
+    catalogo.find((a) => normalizarNomeSimples(a.nome) === normalizarNomeSimples(alvo)) || null;
+
+  if (n.includes('bastarda') || n.includes('mao-e-meia')) {
+    return buscar('Espada de Mão-e-meia') || catalogo[0] || null;
+  }
+  if (n.includes('espada longa')) {
+    return buscar('Espada Longa') || catalogo[0] || null;
+  }
+  if (n.includes('ocultas') || n.includes('adaga')) {
+    return buscar('Adaga') || catalogo[0] || null;
+  }
+  return buscar('Espada de Lâmina Larga') || catalogo[0] || null;
+}
+
+function extrairDanoBaseExibicao(
+  atk: AtaqueBestiarioItem,
+  forcaCriatura: number | null
+): string {
+  const semPot = (atk.dano || '').replace(/\s*\+\s*Pot[êe]ncia\s*(?:\(\d+\))?/gi, '').trim();
+  const matchDados = semPot.match(/(\d+)\s*dados?/i);
+  if (matchDados) {
+    return `${matchDados[1]} D10`;
+  }
+  if (forcaCriatura !== null && /for/i.test(semPot)) {
+    const matchBonus = semPot.match(/([+-])\s*(\d+)/);
+    const bonus = matchBonus ? parseInt(matchBonus[1] + matchBonus[2], 10) : 0;
+    return `${Math.max(1, forcaCriatura + bonus)} D10`;
+  }
+  return semPot
+    .replace(/\s+a\s+/i, '-')
+    .replace(/Conforme magia\s*\/\s*arma/i, 'Magia/Arma')
+    .replace(/Conforme alvo duplicado/i, 'Idem alvo');
 }
 
 function calcularResumoVitalidade(niveis: NivelVitalidade[]) {
@@ -133,6 +195,19 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
     useState<InstanciaBestiarioAtiva | null>(null);
 
   const opcoesDisciplinas = useMemo(() => listarNomesDisciplinasBestiario(), []);
+  const catalogoArmas = useMemo<CatalogoArmaItem[]>(() => {
+    if (Array.isArray(config.catalogoArmas) && config.catalogoArmas.length > 0) {
+      return config.catalogoArmas;
+    }
+    return ARMAS_CATALOGO_1E;
+  }, [config.catalogoArmas]);
+  const armasAgrupadas = useMemo(() => {
+    return {
+      brancas: catalogoArmas.filter((a) => a.categoria === 'branca'),
+      escudos: catalogoArmas.filter((a) => a.categoria === 'escudo'),
+      distancia: catalogoArmas.filter((a) => a.categoria === 'distancia'),
+    };
+  }, [catalogoArmas]);
   const [formAddDisciplinaAberto, setFormAddDisciplinaAberto] = useState(false);
   const [novaDisciplinaNome, setNovaDisciplinaNome] = useState<string>(() =>
     opcoesDisciplinas[0] || 'Potência'
@@ -233,6 +308,16 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
     }
     return modeloAberto.disciplinasOuPoderes;
   }, [instanciaAberta, modeloAberto]);
+
+  const forcaCriaturaAberta = useMemo(
+    () => (modeloAberto ? extrairForcaModelo(modeloAberto.atributosResumo) : null),
+    [modeloAberto]
+  );
+
+  const indiceAtaqueArmaAberto = useMemo(
+    () => (modeloAberto ? modeloAberto.ataques.findIndex((atk) => ehAtaqueComArma(atk)) : -1),
+    [modeloAberto]
+  );
 
   // Recálculo automático dos atalhos quando Potência, Fortitude ou Rapidez mudam na ficha em uso
   const atalhosCalculados = useMemo(() => {
@@ -756,31 +841,151 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                 </div>
               </div>
 
-              {/* 3ª LINHA: Ataques em linha única empilhados na mesma direção */}
+              {/* 3ª LINHA: Card de Dano dos Ataques (Garra=For+2, Mordida=For+1, Arma=For+arma escolhida + Potência) */}
               <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-4 space-y-2.5">
-                <h3 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] border-b border-[#3b181b] pb-1.5 flex items-center gap-1.5">
-                  <Swords className="w-3.5 h-3.5 text-[#ef4444]" />
-                  Ataques
-                </h3>
+                <div className="flex items-center justify-between gap-2 border-b border-[#3b181b] pb-1.5">
+                  <h3 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] flex items-center gap-1.5">
+                    <Swords className="w-3.5 h-3.5 text-[#ef4444]" />
+                    <span>Dano dos Ataques</span>
+                  </h3>
+                  {forcaCriaturaAberta !== null && (
+                    <span className="text-[11px] font-mono text-[#a89f91]">
+                      Força {forcaCriaturaAberta}
+                    </span>
+                  )}
+                </div>
 
                 <div className="flex flex-col space-y-2">
-                  {modeloAberto.ataques.map((atk) => {
-                    const isAgravado = atk.tipoDano === 'Agravado';
-                    const usaPotencia =
-                      ataqueRecebePotencia(atk) && atalhosCalculados.potenciaAtual > 0;
+                  {modeloAberto.ataques.map((atk, idx) => {
+                    const ehLinhaArma = idx === indiceAtaqueArmaAberto;
+                    const armaPadrao = ehLinhaArma
+                      ? obterArmaPadraoParaAtaque(atk, catalogoArmas)
+                      : null;
+
+                    let armaSelecionada: CatalogoArmaItem | null = null;
+                    if (ehLinhaArma) {
+                      if (instanciaAberta.armaSelecionadaNome === '__padrao__') {
+                        armaSelecionada = null;
+                      } else if (instanciaAberta.armaSelecionadaNome) {
+                        armaSelecionada =
+                          catalogoArmas.find(
+                            (a) =>
+                              normalizarNomeSimples(a.nome) ===
+                              normalizarNomeSimples(instanciaAberta.armaSelecionadaNome || '')
+                          ) || armaPadrao;
+                      } else {
+                        armaSelecionada = armaPadrao;
+                      }
+                    }
+
                     const nomeLimpo = limparNomeAtaque(atk.nome);
+                    let danoExibicao = extrairDanoBaseExibicao(atk, forcaCriaturaAberta);
+                    let difTexto = `Dif ${atk.dificuldade}`;
+                    let usaPotencia =
+                      ataqueRecebePotencia(atk) && atalhosCalculados.potenciaAtual > 0;
+                    let isAgravado = atk.tipoDano === 'Agravado';
+
+                    if (ehLinhaArma && armaSelecionada) {
+                      isAgravado = Boolean(armaSelecionada.danoAgravado);
+                      if (forcaCriaturaAberta !== null) {
+                        const calc = calcularDanoArma(
+                          armaSelecionada.dano,
+                          forcaCriaturaAberta,
+                          atalhosCalculados.potenciaAtual
+                        );
+                        danoExibicao = armaSelecionada.dano.includes('ou + 3')
+                          ? `${calc.dadosTotais}/${calc.dadosTotais + 2} D10`
+                          : `${calc.dadosTotais} D10`;
+                        const difBase = parseInt(armaSelecionada.dificuldade, 10);
+                        if (!isNaN(difBase)) {
+                          const penForca = Math.max(
+                            0,
+                            (armaSelecionada.forcaMinima || 1) - forcaCriaturaAberta
+                          );
+                          difTexto = `Dif ${Math.min(10, difBase + penForca)}`;
+                        } else {
+                          difTexto = 'Dif Var';
+                        }
+                        usaPotencia = calc.isBaseadoEmForca && atalhosCalculados.potenciaAtual > 0;
+                      } else {
+                        danoExibicao = armaSelecionada.dano
+                          .replace(/Força/gi, 'For')
+                          .trim();
+                        difTexto = /^\d+$/.test(armaSelecionada.dificuldade.trim())
+                          ? `Dif ${armaSelecionada.dificuldade.trim()}`
+                          : 'Dif Var';
+                        usaPotencia =
+                          armaSelecionada.dano.toLowerCase().includes('for') &&
+                          atalhosCalculados.potenciaAtual > 0;
+                      }
+                    }
+
+                    const valorSelectArma =
+                      instanciaAberta.armaSelecionadaNome === '__padrao__'
+                        ? '__padrao__'
+                        : armaSelecionada
+                        ? armaSelecionada.nome
+                        : '__padrao__';
 
                     return (
                       <div
                         key={atk.nome}
                         className="bg-[#0d080a] border border-[#2d1217] rounded-xs px-3 py-2 flex items-center justify-between gap-2 min-w-0"
                       >
-                        <span className="text-xs sm:text-sm font-bold text-white truncate min-w-0">
-                          {nomeLimpo}
-                        </span>
+                        {ehLinhaArma ? (
+                          <select
+                            aria-label="Escolher arma do inimigo"
+                            value={valorSelectArma}
+                            onChange={(e) => {
+                              const novaArma = e.target.value;
+                              atualizarInstancia(instanciaAberta.id, (prev) => ({
+                                ...prev,
+                                armaSelecionadaNome: novaArma,
+                              }));
+                            }}
+                            className="flex-1 min-w-0 max-w-[240px] bg-[#180e13] hover:bg-[#23121a] border border-[#4a2228] focus:border-[#d4af37] rounded-xs px-2 py-1 text-xs sm:text-sm font-bold text-white cursor-pointer focus:outline-none truncate"
+                          >
+                            {armaPadrao === null && (
+                              <option value="__padrao__">{nomeLimpo} (Padrão)</option>
+                            )}
+                            <optgroup label="Armas Brancas (1ª Ed.)">
+                              {armasAgrupadas.brancas.map((a) => (
+                                <option key={a.nome} value={a.nome}>
+                                  {a.nome} ({a.dano.replace(/Força\s*/i, 'For')} • Dif {a.dificuldade})
+                                </option>
+                              ))}
+                            </optgroup>
+                            {armasAgrupadas.escudos.length > 0 && (
+                              <optgroup label="Escudos">
+                                {armasAgrupadas.escudos.map((a) => (
+                                  <option key={a.nome} value={a.nome}>
+                                    {a.nome} ({a.dano.replace(/Força\s*/i, 'For')} • Dif {a.dificuldade})
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                            {armasAgrupadas.distancia.length > 0 && (
+                              <optgroup label="Longa Distância">
+                                {armasAgrupadas.distancia.map((a) => (
+                                  <option key={a.nome} value={a.nome}>
+                                    {a.nome} ({a.dano.replace(/Força\s*/i, 'For')} • Dif {a.dificuldade})
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                          </select>
+                        ) : (
+                          <span className="text-xs sm:text-sm font-bold text-white truncate min-w-0">
+                            {nomeLimpo}
+                          </span>
+                        )}
+
                         <div className="flex items-center gap-1 sm:gap-1.5 font-mono text-[10px] sm:text-xs shrink-0 whitespace-nowrap">
-                          <span className="px-1.5 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-sky-300 font-bold">
-                            {atk.paradaDados} D10
+                          <span
+                            title="Dados de dano"
+                            className="px-1.5 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-red-200 font-bold"
+                          >
+                            {danoExibicao}
                           </span>
                           {usaPotencia && (
                             <span className="px-1.5 py-0.5 bg-[#2a1016] border border-red-800/70 rounded-xs text-red-300 font-bold">
@@ -788,7 +993,7 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                             </span>
                           )}
                           <span className="px-1.5 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-[#d4af37] font-bold">
-                            Dif {atk.dificuldade}
+                            {difTexto}
                           </span>
                           <span
                             className={`px-1.5 py-0.5 rounded-xs font-sans text-[10px] sm:text-[11px] font-bold uppercase border ${
