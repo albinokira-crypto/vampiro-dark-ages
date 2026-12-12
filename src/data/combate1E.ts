@@ -97,6 +97,17 @@ export const ARMAS_CATALOGO_1E: ModeloArma1E[] = [
     descricao: 'Ocultabilidade N: não pode ser escondida.',
   },
   {
+    nome: 'Montante',
+    categoria: 'branca',
+    dificuldade: '8',
+    dano: 'Força + 8',
+    ocultacao: 'N',
+    alcance: 'Corpo a corpo',
+    forcaMinima: 5,
+    recursosMinimo: 4,
+    descricao: 'Espadão de duas mãos: dano Força + 8, dificuldade 8, Força mínima 5. Ocultabilidade N: não pode ser escondida.',
+  },
+  {
     nome: 'Bastão',
     categoria: 'branca',
     dificuldade: '4',

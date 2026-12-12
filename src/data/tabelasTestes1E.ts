@@ -114,6 +114,7 @@ export const TABELAS_TESTES_PADRAO_1E: TabelaTeste[] = [
       ['Espada de Lâmina Larga', '6', 'Força + 4', 'M (Manto Longo)', '2'],
       ['Espada de Mão-e-meia', '6', 'Força + 5', 'M (Manto Longo)', '4'],
       ['Espada Longa', '5', 'Força + 6', 'N (Não ocultável)', '1'],
+      ['Montante', '8', 'Força + 8', 'N (Não ocultável)', '5'],
       ['Bastão', '4', 'Força + 2', 'N (Não ocultável)', '2'],
       ['Lança, uma mão (*1)', '7', 'Força + 1', 'N (Não ocultável)', '1'],
       ['Lança, duas mãos (*1)', '6', 'Força + 3', 'N (Não ocultável)', '2'],

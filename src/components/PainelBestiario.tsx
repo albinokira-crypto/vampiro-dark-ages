@@ -196,15 +196,34 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
 
   const opcoesDisciplinas = useMemo(() => listarNomesDisciplinasBestiario(), []);
   const catalogoArmas = useMemo<CatalogoArmaItem[]>(() => {
-    if (Array.isArray(config.catalogoArmas) && config.catalogoArmas.length > 0) {
-      return config.catalogoArmas;
+    const base =
+      Array.isArray(config.catalogoArmas) && config.catalogoArmas.length > 0
+        ? config.catalogoArmas
+        : ARMAS_CATALOGO_1E;
+    const somenteArmas = base.filter(
+      (a) => a.categoria === 'branca' || a.categoria === 'distancia'
+    );
+    const temMontante = somenteArmas.some(
+      (a) => normalizarNomeSimples(a.nome) === 'montante'
+    );
+    if (!temMontante) {
+      const modeloMontante = ARMAS_CATALOGO_1E.find((a) => a.nome === 'Montante');
+      if (modeloMontante) {
+        const idxEspLonga = somenteArmas.findIndex(
+          (a) => normalizarNomeSimples(a.nome) === 'espada longa'
+        );
+        if (idxEspLonga >= 0) {
+          somenteArmas.splice(idxEspLonga + 1, 0, modeloMontante);
+        } else {
+          somenteArmas.unshift(modeloMontante);
+        }
+      }
     }
-    return ARMAS_CATALOGO_1E;
+    return somenteArmas;
   }, [config.catalogoArmas]);
   const armasAgrupadas = useMemo(() => {
     return {
       brancas: catalogoArmas.filter((a) => a.categoria === 'branca'),
-      escudos: catalogoArmas.filter((a) => a.categoria === 'escudo'),
       distancia: catalogoArmas.filter((a) => a.categoria === 'distancia'),
     };
   }, [catalogoArmas]);
@@ -955,15 +974,6 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                                 </option>
                               ))}
                             </optgroup>
-                            {armasAgrupadas.escudos.length > 0 && (
-                              <optgroup label="Escudos">
-                                {armasAgrupadas.escudos.map((a) => (
-                                  <option key={a.nome} value={a.nome}>
-                                    {a.nome} ({a.dano.replace(/Força\s*/i, 'For')} • Dif {a.dificuldade})
-                                  </option>
-                                ))}
-                              </optgroup>
-                            )}
                             {armasAgrupadas.distancia.length > 0 && (
                               <optgroup label="Longa Distância">
                                 {armasAgrupadas.distancia.map((a) => (

@@ -485,6 +485,52 @@ export function normalizarPersonagem(p: Personagem): Personagem {
   return copia;
 }
 
+function garantirCatalogosMesa(alvo: ConfiguracaoMesa): boolean {
+  let alterou = false;
+  if (alvo.catalogoLivro1eVersao !== 2) {
+    alvo.catalogoArmas = ARMAS_CATALOGO_1E;
+    alvo.catalogoArmaduras = ARMADURAS_CATALOGO_1E;
+    alvo.catalogoLivro1eVersao = 2;
+    alterou = true;
+  } else {
+    if (!Array.isArray(alvo.catalogoArmas) || alvo.catalogoArmas.length === 0) {
+      alvo.catalogoArmas = ARMAS_CATALOGO_1E;
+      alterou = true;
+    } else {
+      let armasAtualizadas = [...alvo.catalogoArmas];
+      if (!armasAtualizadas.some((a: CatalogoArmaItem) => a.categoria === 'escudo')) {
+        const escudosPadrao = ARMAS_CATALOGO_1E.filter((a) => a.categoria === 'escudo');
+        armasAtualizadas = [...armasAtualizadas, ...escudosPadrao];
+        alterou = true;
+      }
+      if (
+        !armasAtualizadas.some(
+          (a: CatalogoArmaItem) => (a.nome || '').trim().toLowerCase() === 'montante'
+        )
+      ) {
+        const modeloMontante = ARMAS_CATALOGO_1E.find((a) => a.nome === 'Montante');
+        if (modeloMontante) {
+          const idxEspLonga = armasAtualizadas.findIndex(
+            (a) => (a.nome || '').trim().toLowerCase() === 'espada longa'
+          );
+          if (idxEspLonga >= 0) {
+            armasAtualizadas.splice(idxEspLonga + 1, 0, modeloMontante);
+          } else {
+            armasAtualizadas.push(modeloMontante);
+          }
+          alterou = true;
+        }
+      }
+      alvo.catalogoArmas = armasAtualizadas;
+    }
+    if (!Array.isArray(alvo.catalogoArmaduras) || alvo.catalogoArmaduras.length === 0) {
+      alvo.catalogoArmaduras = ARMADURAS_CATALOGO_1E;
+      alterou = true;
+    }
+  }
+  return alterou;
+}
+
 export const storageService = {
   // Configurações da Mesa
   getConfiguracaoMesa(): ConfiguracaoMesa {
@@ -519,21 +565,7 @@ export const storageService = {
         parsed.pontosDisciplinas = 4;
       }
       parsed.elisio = normalizarDadosElisio(parsed.elisio);
-      if (parsed.catalogoLivro1eVersao !== 2) {
-        parsed.catalogoArmas = ARMAS_CATALOGO_1E;
-        parsed.catalogoArmaduras = ARMADURAS_CATALOGO_1E;
-        parsed.catalogoLivro1eVersao = 2;
-      } else {
-        if (!Array.isArray(parsed.catalogoArmas) || parsed.catalogoArmas.length === 0) {
-          parsed.catalogoArmas = ARMAS_CATALOGO_1E;
-        } else if (!parsed.catalogoArmas.some((a: CatalogoArmaItem) => a.categoria === 'escudo')) {
-          const escudosPadrao = ARMAS_CATALOGO_1E.filter((a) => a.categoria === 'escudo');
-          parsed.catalogoArmas = [...parsed.catalogoArmas, ...escudosPadrao];
-        }
-        if (!Array.isArray(parsed.catalogoArmaduras) || parsed.catalogoArmaduras.length === 0) {
-          parsed.catalogoArmaduras = ARMADURAS_CATALOGO_1E;
-        }
-      }
+      garantirCatalogosMesa(parsed);
       if (!Array.isArray(parsed.tabelasTestes) || parsed.tabelasTestes.length === 0) {
         parsed.tabelasTestes = TABELAS_TESTES_PADRAO_1E;
       }
@@ -563,24 +595,7 @@ export const storageService = {
           }
           const mesclado = { ...CONFIGURACAO_MESA_PADRAO, ...config };
           mesclado.elisio = normalizarDadosElisio(mesclado.elisio);
-          let precisaSincronizarMigracao = false;
-          if (mesclado.catalogoLivro1eVersao !== 2) {
-            mesclado.catalogoArmas = ARMAS_CATALOGO_1E;
-            mesclado.catalogoArmaduras = ARMADURAS_CATALOGO_1E;
-            mesclado.catalogoLivro1eVersao = 2;
-            precisaSincronizarMigracao = true;
-          } else {
-            if (!Array.isArray(mesclado.catalogoArmas) || mesclado.catalogoArmas.length === 0) {
-              mesclado.catalogoArmas = ARMAS_CATALOGO_1E;
-            } else if (!mesclado.catalogoArmas.some((a: CatalogoArmaItem) => a.categoria === 'escudo')) {
-              const escudosPadrao = ARMAS_CATALOGO_1E.filter((a) => a.categoria === 'escudo');
-              mesclado.catalogoArmas = [...mesclado.catalogoArmas, ...escudosPadrao];
-              precisaSincronizarMigracao = true;
-            }
-            if (!Array.isArray(mesclado.catalogoArmaduras) || mesclado.catalogoArmaduras.length === 0) {
-              mesclado.catalogoArmaduras = ARMADURAS_CATALOGO_1E;
-            }
-          }
+          const precisaSincronizarMigracao = garantirCatalogosMesa(mesclado);
           if (!Array.isArray(mesclado.tabelasTestes) || mesclado.tabelasTestes.length === 0) {
             mesclado.tabelasTestes = TABELAS_TESTES_PADRAO_1E;
           }

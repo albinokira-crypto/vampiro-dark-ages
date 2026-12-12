@@ -1,6 +1,6 @@
 {
-    "version": "v1.39.0",
-    "versionCode": 1390,
-    "updatedAt": "2026-12-12T04:18:00.000Z",
-    "changelog": "feat(bestiario): exibe dano real (Garra For+2, Mordida For+1, Arma For+arma) + Potência e seletor de arma com dificuldade automática na ficha do monstro"
+    "version": "v1.40.0",
+    "versionCode": 1400,
+    "updatedAt": "2026-12-12T04:32:00.000Z",
+    "changelog": "feat(bestiario): adiciona Montante (Força + 8, Dif 8, For Mín 5) ao catálogo de armas e remove Escudos do seletor de armas dos monstros"
 }
