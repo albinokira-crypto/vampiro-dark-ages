@@ -70,6 +70,17 @@ function ataqueRecebePotencia(atk: AtaqueBestiarioItem): boolean {
   return true;
 }
 
+function limparNomeAtaque(nome: string): string {
+  return (nome || '').replace(/\s*\(\+\s*Pot[êe]ncia\s*\d+\)/gi, '').trim();
+}
+
+function formatarDanoBase(dano: string): string {
+  return (dano || '')
+    .replace(/\s*\+\s*Pot[êe]ncia\s*(?:\(\d+\))?/gi, '')
+    .replace(/\bdados\b/gi, 'D10')
+    .trim();
+}
+
 function calcularResumoVitalidade(niveis: NivelVitalidade[]) {
   const danificados = niveis.filter((n) => n.dano !== 'nenhum').length;
   const pior = [...niveis].reverse().find((n) => n.dano !== 'nenhum');
@@ -753,39 +764,39 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                     const isAgravado = atk.tipoDano === 'Agravado';
                     const usaPotencia =
                       ataqueRecebePotencia(atk) && atalhosCalculados.potenciaAtual > 0;
+                    const nomeLimpo = limparNomeAtaque(atk.nome);
+                    const danoBase = formatarDanoBase(atk.dano);
 
                     return (
                       <div
                         key={atk.nome}
-                        className="bg-[#0d080a] border border-[#2d1217] rounded-xs px-3 py-2 flex items-center justify-between gap-2 min-w-0"
+                        className="bg-[#0d080a] border border-[#2d1217] rounded-xs px-3.5 py-2.5 space-y-2 min-w-0"
                       >
-                        <span className="text-xs sm:text-sm font-bold text-white truncate min-w-0">
-                          {atk.nome}
-                        </span>
-
-                        <div className="flex items-center gap-1.5 font-mono text-[11px] sm:text-xs shrink-0 whitespace-nowrap">
-                          <span className="px-2 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-sky-300 font-bold">
-                            {atk.paradaDados} D10
-                          </span>
-                          {usaPotencia && (
-                            <span
-                              title="Sucessos automáticos de Potência no dano"
-                              className="px-2 py-0.5 bg-[#2a1016] border border-red-800/70 rounded-xs text-red-300 font-bold"
-                            >
-                              + {atalhosCalculados.potenciaAtual} Pot
-                            </span>
-                          )}
-                          <span className="px-2 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-[#d4af37] font-bold">
-                            Dif {atk.dificuldade}
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <span className="text-xs sm:text-sm font-bold text-white truncate min-w-0">
+                            {nomeLimpo}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-xs font-sans text-[11px] sm:text-xs font-bold uppercase border ${
+                            className={`px-2 py-0.5 rounded-xs font-sans text-[11px] font-bold uppercase border shrink-0 whitespace-nowrap ${
                               isAgravado
                                 ? 'bg-purple-950/80 text-purple-200 border-purple-500/80'
                                 : 'bg-[#1a1114] text-[#ded6cb] border-[#4a262c]'
                             }`}
                           >
                             {isAgravado ? 'Agravado' : 'Normal'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 font-mono text-[11px] sm:text-xs flex-wrap">
+                          <span className="px-2 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-sky-300 font-bold">
+                            Ataque: {atk.paradaDados} D10
+                          </span>
+                          <span className="px-2 py-0.5 bg-[#2a1016] border border-red-800/70 rounded-xs text-red-300 font-bold">
+                            Dano: {danoBase}
+                            {usaPotencia ? ` + ${atalhosCalculados.potenciaAtual} Pot` : ''}
+                          </span>
+                          <span className="px-2 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-[#d4af37] font-bold">
+                            Dif {atk.dificuldade}
                           </span>
                         </div>
                       </div>

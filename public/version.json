@@ -1,6 +1,6 @@
 {
-    "version": "v1.36.0",
-    "versionCode": 1360,
-    "updatedAt": "2026-12-12T03:20:00.000Z",
-    "changelog": "fix(bestiario): organiza card de disciplinas em 3 por linha e exibe Potência como sucessos automáticos separados dos dados de ataque"
+    "version": "v1.37.0",
+    "versionCode": 1370,
+    "updatedAt": "2026-12-12T03:38:00.000Z",
+    "changelog": "fix(bestiario): coloca nome do ataque e Agravado/Normal na mesma linha e ataque/dano(+Pot)/dificuldade logo abaixo"
 }
