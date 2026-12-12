@@ -1,6 +1,6 @@
 {
-    "version": "v1.37.0",
-    "versionCode": 1370,
-    "updatedAt": "2026-12-12T03:38:00.000Z",
-    "changelog": "fix(bestiario): coloca nome do ataque e Agravado/Normal na mesma linha e ataque/dano(+Pot)/dificuldade logo abaixo"
+    "version": "v1.38.0",
+    "versionCode": 1380,
+    "updatedAt": "2026-12-12T04:05:00.000Z",
+    "changelog": "fix(bestiario): move Força de Vontade para o topo ao lado de Voltar, adiciona Ataque nos atalhos ao lado de Iniciativa e restaura ataques em linha única"
 }

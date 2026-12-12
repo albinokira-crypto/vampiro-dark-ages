@@ -74,13 +74,6 @@ function limparNomeAtaque(nome: string): string {
   return (nome || '').replace(/\s*\(\+\s*Pot[êe]ncia\s*\d+\)/gi, '').trim();
 }
 
-function formatarDanoBase(dano: string): string {
-  return (dano || '')
-    .replace(/\s*\+\s*Pot[êe]ncia\s*(?:\(\d+\))?/gi, '')
-    .replace(/\bdados\b/gi, 'D10')
-    .trim();
-}
-
 function calcularResumoVitalidade(niveis: NivelVitalidade[]) {
   const danificados = niveis.filter((n) => n.dano !== 'nenhum').length;
   const pior = [...niveis].reverse().find((n) => n.dano !== 'nenhum');
@@ -646,20 +639,63 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
       {/* MODAL EM TELA CHEIA: LAYOUT ENXUTO E DINÂMICO */}
       {instanciaAberta && modeloAberto && (
         <div className="fixed inset-0 z-50 bg-[#070406] text-[#ded6cb] flex flex-col overflow-hidden animate-fadeIn">
-          {/* Topo discreto apenas com o botão de voltar */}
-          <div className="bg-[#10080c] border-b border-[#2d1217] px-4 sm:px-6 py-2.5 flex items-center shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setPoderSelecionadoNome(null);
-                setFormAddDisciplinaAberto(false);
-                setModalInstanciaId(null);
-              }}
-              className="px-3 py-1.5 rounded-xs bg-[#180e13] hover:bg-[#2a151e] border border-[#3b181b] text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] hover:text-white flex items-center gap-1.5 cursor-pointer transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Voltar para a aba</span>
-            </button>
+          {/* Topo discreto com botão de voltar e Força de Vontade */}
+          <div className="bg-[#10080c] border-b border-[#2d1217] px-3 sm:px-6 py-2.5 shrink-0">
+            <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 flex-nowrap">
+              <button
+                type="button"
+                onClick={() => {
+                  setPoderSelecionadoNome(null);
+                  setFormAddDisciplinaAberto(false);
+                  setModalInstanciaId(null);
+                }}
+                className="px-2.5 sm:px-3 py-1.5 rounded-xs bg-[#180e13] hover:bg-[#2a151e] border border-[#3b181b] text-[11px] sm:text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] hover:text-white flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Voltar para a aba</span>
+              </button>
+
+              <div className="flex items-center gap-1.5 sm:gap-2 bg-[#160b10] border border-[#2d1217] rounded-xs px-2.5 py-1 shrink-0 whitespace-nowrap">
+                <span className="text-[10px] sm:text-xs font-gothic uppercase text-red-400 font-bold">
+                  <span className="sm:hidden">F. Vontade</span>
+                  <span className="hidden sm:inline">Força de Vontade</span>
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      atualizarInstancia(instanciaAberta.id, (prev) => ({
+                        ...prev,
+                        forcaDeVontadeAtual: Math.max(0, prev.forcaDeVontadeAtual - 1),
+                      }))
+                    }
+                    className="w-5 h-5 sm:w-6 sm:h-6 rounded-xs bg-[#1c1116] hover:bg-[#2e1820] border border-[#3b181b] text-xs font-bold text-white cursor-pointer flex items-center justify-center"
+                    title="Gastar 1 ponto de Força de Vontade"
+                  >
+                    -
+                  </button>
+                  <span className="text-sm sm:text-base font-mono font-black text-white tabular-nums min-w-[1.5ch] text-center">
+                    {instanciaAberta.forcaDeVontadeAtual}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      atualizarInstancia(instanciaAberta.id, (prev) => ({
+                        ...prev,
+                        forcaDeVontadeAtual: Math.min(
+                          Math.max(10, modeloAberto.forcaDeVontadeMax),
+                          prev.forcaDeVontadeAtual + 1
+                        ),
+                      }))
+                    }
+                    className="w-5 h-5 sm:w-6 sm:h-6 rounded-xs bg-[#1c1116] hover:bg-[#2e1820] border border-[#3b181b] text-xs font-bold text-white cursor-pointer flex items-center justify-center"
+                    title="Recuperar 1 ponto de Força de Vontade"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto p-3 sm:p-6">
@@ -681,7 +717,7 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                 </button>
               </div>
 
-              {/* 2ª LINHA: Iniciativa, Esquiva, Absorção (apenas X D10) e Força de Vontade (número) lado a lado */}
+              {/* 2ª LINHA: Iniciativa, Ataque, Esquiva e Absorção lado a lado */}
               <div className="grid grid-cols-4 gap-2 sm:gap-3">
                 <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-2.5 sm:p-3.5 text-center min-w-0 flex flex-col justify-center">
                   <span className="text-[9px] sm:text-xs font-gothic uppercase text-sky-400 font-bold block truncate">
@@ -689,6 +725,15 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                   </span>
                   <span className="text-base sm:text-2xl font-mono font-black text-white block mt-1 whitespace-nowrap">
                     {atalhosCalculados.iniciativa} D10
+                  </span>
+                </div>
+
+                <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-2.5 sm:p-3.5 text-center min-w-0 flex flex-col justify-center">
+                  <span className="text-[9px] sm:text-xs font-gothic uppercase text-red-400 font-bold block truncate">
+                    Ataque
+                  </span>
+                  <span className="text-base sm:text-2xl font-mono font-black text-white block mt-1 whitespace-nowrap">
+                    {modeloAberto.ataques[0]?.paradaDados ?? 0} D10
                   </span>
                 </div>
 
@@ -709,50 +754,9 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                     {atalhosCalculados.absorcao} D10
                   </span>
                 </div>
-
-                <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-2 sm:p-3.5 text-center min-w-0 flex flex-col justify-center">
-                  <span className="text-[9px] sm:text-xs font-gothic uppercase text-red-400 font-bold block truncate">
-                    <span className="sm:hidden">F. Vontade</span>
-                    <span className="hidden sm:inline">Força de Vontade</span>
-                  </span>
-                  <div className="flex items-center justify-center gap-1 sm:gap-2 mt-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        atualizarInstancia(instanciaAberta.id, (prev) => ({
-                          ...prev,
-                          forcaDeVontadeAtual: Math.max(0, prev.forcaDeVontadeAtual - 1),
-                        }))
-                      }
-                      className="w-5 h-6 sm:w-6 sm:h-7 rounded-xs bg-[#1c1116] hover:bg-[#2e1820] border border-[#3b181b] text-xs font-bold text-white cursor-pointer flex items-center justify-center"
-                      title="Gastar 1 ponto de Força de Vontade"
-                    >
-                      -
-                    </button>
-                    <span className="text-base sm:text-2xl font-mono font-black text-white tabular-nums min-w-[1.5ch]">
-                      {instanciaAberta.forcaDeVontadeAtual}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        atualizarInstancia(instanciaAberta.id, (prev) => ({
-                          ...prev,
-                          forcaDeVontadeAtual: Math.min(
-                            Math.max(10, modeloAberto.forcaDeVontadeMax),
-                            prev.forcaDeVontadeAtual + 1
-                          ),
-                        }))
-                      }
-                      className="w-5 h-6 sm:w-6 sm:h-7 rounded-xs bg-[#1c1116] hover:bg-[#2e1820] border border-[#3b181b] text-xs font-bold text-white cursor-pointer flex items-center justify-center"
-                      title="Recuperar 1 ponto de Força de Vontade"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
               </div>
 
-              {/* 3ª LINHA: Ataques empilhados na mesma direção, sem quebra na linha (Normal / Agravado) */}
+              {/* 3ª LINHA: Ataques em linha única empilhados na mesma direção */}
               <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-4 space-y-2.5">
                 <h3 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] border-b border-[#3b181b] pb-1.5 flex items-center gap-1.5">
                   <Swords className="w-3.5 h-3.5 text-[#ef4444]" />
@@ -765,38 +769,35 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                     const usaPotencia =
                       ataqueRecebePotencia(atk) && atalhosCalculados.potenciaAtual > 0;
                     const nomeLimpo = limparNomeAtaque(atk.nome);
-                    const danoBase = formatarDanoBase(atk.dano);
 
                     return (
                       <div
                         key={atk.nome}
-                        className="bg-[#0d080a] border border-[#2d1217] rounded-xs px-3.5 py-2.5 space-y-2 min-w-0"
+                        className="bg-[#0d080a] border border-[#2d1217] rounded-xs px-3 py-2 flex items-center justify-between gap-2 min-w-0"
                       >
-                        <div className="flex items-center justify-between gap-2 min-w-0">
-                          <span className="text-xs sm:text-sm font-bold text-white truncate min-w-0">
-                            {nomeLimpo}
+                        <span className="text-xs sm:text-sm font-bold text-white truncate min-w-0">
+                          {nomeLimpo}
+                        </span>
+                        <div className="flex items-center gap-1 sm:gap-1.5 font-mono text-[10px] sm:text-xs shrink-0 whitespace-nowrap">
+                          <span className="px-1.5 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-sky-300 font-bold">
+                            {atk.paradaDados} D10
+                          </span>
+                          {usaPotencia && (
+                            <span className="px-1.5 py-0.5 bg-[#2a1016] border border-red-800/70 rounded-xs text-red-300 font-bold">
+                              +{atalhosCalculados.potenciaAtual} Pot
+                            </span>
+                          )}
+                          <span className="px-1.5 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-[#d4af37] font-bold">
+                            Dif {atk.dificuldade}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-xs font-sans text-[11px] font-bold uppercase border shrink-0 whitespace-nowrap ${
+                            className={`px-1.5 py-0.5 rounded-xs font-sans text-[10px] sm:text-[11px] font-bold uppercase border ${
                               isAgravado
                                 ? 'bg-purple-950/80 text-purple-200 border-purple-500/80'
                                 : 'bg-[#1a1114] text-[#ded6cb] border-[#4a262c]'
                             }`}
                           >
                             {isAgravado ? 'Agravado' : 'Normal'}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2 font-mono text-[11px] sm:text-xs flex-wrap">
-                          <span className="px-2 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-sky-300 font-bold">
-                            Ataque: {atk.paradaDados} D10
-                          </span>
-                          <span className="px-2 py-0.5 bg-[#2a1016] border border-red-800/70 rounded-xs text-red-300 font-bold">
-                            Dano: {danoBase}
-                            {usaPotencia ? ` + ${atalhosCalculados.potenciaAtual} Pot` : ''}
-                          </span>
-                          <span className="px-2 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-[#d4af37] font-bold">
-                            Dif {atk.dificuldade}
                           </span>
                         </div>
                       </div>
