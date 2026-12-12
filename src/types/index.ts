@@ -115,11 +115,12 @@ export interface ConfiguracaoMesa {
 }
 
 export type CategoriaBestiario =
-  | 'servidores'
-  | 'carnicais'
-  | 'inquisicao'
   | 'demonios'
-  | 'sobrenaturais'
+  | 'lobisomens'
+  | 'magos'
+  | 'aparicoes'
+  | 'fadas'
+  | 'mortais_cacadores'
   | 'cainitas'
   | 'feras';
 
@@ -147,6 +148,7 @@ export interface CriaturaBestiarioModelo {
   nivelAmeaca: 'Baixo' | 'Moderado' | 'Alto' | 'Mortal' | 'Lendário';
   descricao: string;
   atributosResumo: string;
+  habilidadesResumo?: string;
   iniciativaDados: number;
   iniciativaBonus?: number;
   iniciativaDetalhe: string;

@@ -7,7 +7,6 @@ import {
   Plus,
   RotateCcw,
   Search,
-  Shield,
   Skull,
   Sparkles,
   Swords,
@@ -51,13 +50,39 @@ const CORES_TIPO_DANO: Record<'Contusão' | 'Letal' | 'Agravado', string> = {
 function calcularResumoVitalidade(niveis: NivelVitalidade[]) {
   const danificados = niveis.filter((n) => n.dano !== 'nenhum').length;
   const pior = [...niveis].reverse().find((n) => n.dano !== 'nenhum');
+  const pen = pior ? pior.penalidade : '0';
   return {
     danificados,
     total: niveis.length,
-    statusTexto: pior ? `${pior.nome} (${pior.penalidade})` : 'Intacto',
-    penalidade: pior ? pior.penalidade : '0',
-    incapacitado: pior?.penalidade === 'Incapaz',
+    statusTexto: pior ? `${pior.nome}${pior.nome !== pior.penalidade ? ` (${pior.penalidade})` : ''}` : 'Intacto',
+    incapacitado: pen === 'Incapaz' || pen === 'Dispersado',
   };
+}
+
+function migrarInstanciasLegadas(lista: InstanciaBestiarioAtiva[]): InstanciaBestiarioAtiva[] {
+  return lista.map((inst) => {
+    const modelo = BESTIARIO_DARK_AGES_1E.find((m) => m.id === inst.modeloId);
+    if (!modelo) return inst;
+    const semDano = inst.vitalidade.every((v) => v.dano === 'nenhum');
+    if (semDano && inst.vitalidade.length !== modelo.vitalidadePadrao.length) {
+      return {
+        ...inst,
+        categoria: modelo.categoria,
+        subtitulo: modelo.subtitulo,
+        nivelAmeaca: modelo.nivelAmeaca,
+        vitalidade: modelo.vitalidadePadrao.map((n) => ({
+          id: n.id,
+          nome: n.nome,
+          penalidade: n.penalidade,
+          dano: 'nenhum',
+        })),
+      };
+    }
+    return {
+      ...inst,
+      categoria: modelo.categoria,
+    };
+  });
 }
 
 export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
@@ -65,11 +90,12 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
   onConfigChange,
   onVoltar,
 }) => {
-  const [ativos, setAtivos] = useState<InstanciaBestiarioAtiva[]>(() =>
-    Array.isArray(config.bestiarioAtivos)
+  const [ativos, setAtivos] = useState<InstanciaBestiarioAtiva[]>(() => {
+    const iniciais = Array.isArray(config.bestiarioAtivos)
       ? config.bestiarioAtivos
-      : storageService.getBestiarioAtivos()
-  );
+      : storageService.getBestiarioAtivos();
+    return migrarInstanciasLegadas(iniciais);
+  });
   const [busca, setBusca] = useState('');
   const [categoriaFiltro, setCategoriaFiltro] = useState<CategoriaBestiario | 'todas'>('todas');
   const [modalInstanciaId, setModalInstanciaId] = useState<string | null>(null);
@@ -108,7 +134,6 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
       })),
       forcaDeVontadeAtual: modelo.forcaDeVontadeMax,
       recursoAtual: modelo.recursoMax,
-      notasCombate: '',
       criadoEm: agora,
       atualizadoEm: agora,
     };
@@ -170,7 +195,6 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
       return (
         c.nome.toLowerCase().includes(termo) ||
         c.subtitulo.toLowerCase().includes(termo) ||
-        c.descricao.toLowerCase().includes(termo) ||
         c.disciplinasOuPoderes.some((p) => p.nome.toLowerCase().includes(termo))
       );
     });
@@ -197,7 +221,7 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
               Bestiário do Narrador (1ª Edição)
             </h2>
             <p className="text-xs text-[#8e8273] font-serif">
-              Antagonistas, servidores, demônios, lupinos e desafios oficiais com ficha tática resumida e vitalidade persistente.
+              Capítulo Nove: Antagonistas — fichas táticas resumidas com vitalidade real e salvamento contínuo.
             </p>
           </div>
         </div>
@@ -223,7 +247,7 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
               </h3>
             </div>
             <span className="text-[11px] text-[#a89f91]">
-              Clique em qualquer ficha abaixo para retomar em tela cheia exatamente de onde parou.
+              Clique em qualquer ficha para retomar em tela cheia exatamente de onde parou.
             </span>
           </div>
 
@@ -294,7 +318,7 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
               type="search"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar servidor guerreiro, demônio, lobisomem, inquisidor, disciplina..."
+              placeholder="Buscar servidor guerreiro, sedutor, lobisomem, diabrete, fada, aparição..."
               className="w-full bg-[#181014] border border-[#3b181b] focus:border-[#d4af37] rounded-xs pl-9 pr-3 py-2 text-xs text-white placeholder-[#706456] focus:outline-none"
             />
           </div>
@@ -329,7 +353,7 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
         </div>
       </div>
 
-      {/* Lista de Desafios do Livro por Categoria */}
+      {/* Lista de Antagonistas por Categoria */}
       <div className="space-y-6">
         {categoriasOrdenadas
           .filter((cat) => categoriaFiltro === 'todas' || categoriaFiltro === cat)
@@ -380,35 +404,36 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                             </span>
                           </div>
 
-                          <p className="text-xs text-[#cfc6ba] font-serif leading-relaxed line-clamp-2">
-                            {modelo.descricao}
-                          </p>
-
                           <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-mono">
                             <span className="px-1.5 py-0.5 bg-[#0c0709] border border-[#2d1217] rounded-xs text-sky-300">
                               Inic: {modelo.iniciativaDados}d
                             </span>
-                            <span className="px-1.5 py-0.5 bg-[#0c0709] border border-[#2d1217] rounded-xs text-red-300">
+                            <span className="px-1.5 py-0.5 bg-[#0c0709] border border-[#2d1217] rounded-xs text-emerald-300">
                               Esq: {modelo.esquivaDados}d
                             </span>
                             <span className="px-1.5 py-0.5 bg-[#0c0709] border border-[#2d1217] rounded-xs text-amber-300">
                               Abs: {modelo.absorcaoDados}d
                             </span>
-                            <span className="px-1.5 py-0.5 bg-[#0c0709] border border-[#2d1217] rounded-xs text-emerald-300">
+                            <span className="px-1.5 py-0.5 bg-[#0c0709] border border-[#2d1217] rounded-xs text-red-300">
                               Vit: {modelo.vitalidadePadrao.length}
                             </span>
                           </div>
 
                           {modelo.disciplinasOuPoderes.length > 0 && (
                             <div className="flex flex-wrap gap-1 pt-0.5">
-                              {modelo.disciplinasOuPoderes.slice(0, 3).map((p) => (
+                              {modelo.disciplinasOuPoderes.slice(0, 4).map((p) => (
                                 <span
                                   key={p.nome}
                                   className="px-1.5 py-0.5 rounded-xs text-[10px] bg-[#211119] border border-[#4a2232] text-purple-200"
                                 >
-                                  {p.nome} ({p.nivel})
+                                  {p.nome} {p.nivel}
                                 </span>
                               ))}
+                              {modelo.disciplinasOuPoderes.length > 4 && (
+                                <span className="px-1.5 py-0.5 rounded-xs text-[10px] bg-[#190d12] border border-[#3b181b] text-[#a89f91]">
+                                  +{modelo.disciplinasOuPoderes.length - 4}
+                                </span>
+                              )}
                             </div>
                           )}
                         </div>
@@ -416,8 +441,8 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                         <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#261318]">
                           <span className="text-[11px] font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
                             {temCopiaSalva
-                              ? `Salvo em combate (${copiasAtivas.length}) • Retomar`
-                              : 'Abrir Ficha Tática'}
+                              ? `Salvo (${copiasAtivas.length}) • Retomar`
+                              : 'Abrir Ficha'}
                           </span>
 
                           {temCopiaSalva && (
@@ -444,11 +469,11 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
           })}
       </div>
 
-      {/* MODAL EM TELA CHEIA DO INIMIGO SELECIONADO */}
+      {/* MODAL EM TELA CHEIA: APENAS BOTÃO DISCRETO DE VOLTAR + NOME + ATALHOS DA FICHA + VITALIDADE */}
       {instanciaAberta && modeloAberto && (
         <div className="fixed inset-0 z-50 bg-[#070406] text-[#ded6cb] flex flex-col overflow-hidden animate-fadeIn">
-          {/* Barra superior discreta com botão Voltar para a aba */}
-          <div className="bg-[#10080c] border-b border-[#2d1217] px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 shrink-0">
+          {/* Barra superior discreta com apenas o botão de voltar para a aba */}
+          <div className="bg-[#10080c] border-b border-[#2d1217] px-4 sm:px-6 py-2.5 flex items-center justify-between shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -460,206 +485,148 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Voltar para a aba</span>
             </button>
-
-            <span className="text-[11px] text-[#8e8273] hidden sm:inline">
-              Alterações salvas automaticamente até declarar o inimigo morto
-            </span>
           </div>
 
-          {/* Conteúdo principal rolável em tela cheia */}
+          {/* Conteúdo enxuto em tela cheia */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-            <div className="max-w-6xl mx-auto space-y-6">
-              {/* Cabeçalho da Criatura */}
-              <div className="bg-[#130b0f] border border-[#3b181b] rounded-sm p-5 space-y-3 shadow-xl">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div className="space-y-1 flex-1 min-w-0">
+            <div className="max-w-6xl mx-auto space-y-5">
+              {/* Nome do Monstro + Ação Encerrar */}
+              <div className="bg-[#130b0f] border border-[#3b181b] rounded-sm px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+                <div className="min-w-0">
+                  {editandoNomeId === instanciaAberta.id ? (
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-gothic font-bold uppercase tracking-widest text-[#a89f91]">
-                        {CATEGORIAS_BESTIARIO_INFO[instanciaAberta.categoria].titulo}
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-xs text-[10px] font-bold uppercase border ${
-                          CORES_AMEACA[modeloAberto.nivelAmeaca]
-                        }`}
+                      <input
+                        type="text"
+                        value={nomeTemp}
+                        onChange={(e) => setNomeTemp(e.target.value)}
+                        className="bg-[#0a0507] border border-[#d4af37] px-3 py-1.5 text-base font-gothic font-bold text-white rounded-xs focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const limpo = nomeTemp.trim();
+                          if (limpo) {
+                            atualizarInstancia(instanciaAberta.id, (prev) => ({
+                              ...prev,
+                              nome: limpo,
+                            }));
+                          }
+                          setEditandoNomeId(null);
+                        }}
+                        className="px-3 py-1.5 bg-[#8b0000] hover:bg-[#a30d12] text-white text-xs font-bold rounded-xs flex items-center gap-1 cursor-pointer"
                       >
-                        Ameaça: {modeloAberto.nivelAmeaca}
-                      </span>
+                        <Check className="w-3.5 h-3.5" /> Salvar
+                      </button>
                     </div>
-
-                    {editandoNomeId === instanciaAberta.id ? (
-                      <div className="flex items-center gap-2 flex-wrap pt-1">
-                        <input
-                          type="text"
-                          value={nomeTemp}
-                          onChange={(e) => setNomeTemp(e.target.value)}
-                          className="bg-[#0a0507] border border-[#d4af37] px-3 py-1.5 text-base font-gothic font-bold text-white rounded-xs focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const limpo = nomeTemp.trim();
-                            if (limpo) {
-                              atualizarInstancia(instanciaAberta.id, (prev) => ({
-                                ...prev,
-                                nome: limpo,
-                              }));
-                            }
-                            setEditandoNomeId(null);
-                          }}
-                          className="px-3 py-1.5 bg-[#8b0000] hover:bg-[#a30d12] text-white text-xs font-bold rounded-xs flex items-center gap-1 cursor-pointer"
-                        >
-                          <Check className="w-3.5 h-3.5" /> Salvar
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-2xl sm:text-3xl font-gothic font-black text-[#d4af37] tracking-wider uppercase">
-                          {instanciaAberta.nome}
-                        </h2>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditandoNomeId(instanciaAberta.id);
-                            setNomeTemp(instanciaAberta.nome);
-                          }}
-                          title="Renomear este inimigo na cena"
-                          className="p-1 text-[#8e8273] hover:text-[#d4af37] cursor-pointer"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                      </div>
-                    )}
-
-                    <p className="text-xs text-[#a89f91] italic">{modeloAberto.subtitulo}</p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleDeclararMorto(instanciaAberta)}
-                    className="px-3.5 py-2 rounded-xs bg-[#260c11] hover:bg-red-900 border border-red-800/80 text-xs font-gothic font-bold uppercase tracking-wider text-red-200 hover:text-white flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 self-start"
-                  >
-                    <Skull className="w-4 h-4 text-red-400" />
-                    <span>Declarar Morto / Encerrar</span>
-                  </button>
+                  ) : (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-2xl sm:text-3xl font-gothic font-black text-[#d4af37] tracking-wider uppercase">
+                        {instanciaAberta.nome}
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditandoNomeId(instanciaAberta.id);
+                          setNomeTemp(instanciaAberta.nome);
+                        }}
+                        title="Renomear na cena"
+                        className="p-1 text-[#8e8273] hover:text-[#d4af37] cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                <p className="text-xs sm:text-sm text-[#ded6cb] font-serif leading-relaxed">
-                  {modeloAberto.descricao}
-                </p>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                  <div className="bg-[#0c0709] border border-[#2d1217] rounded-xs px-3 py-2 text-xs">
-                    <span className="text-[10px] font-gothic font-bold uppercase text-[#d4af37] block">
-                      Atributos &amp; Paradas Base
-                    </span>
-                    <span className="text-[#ded6cb]">{modeloAberto.atributosResumo}</span>
-                  </div>
-                  <div className="bg-[#1b0b10] border border-[#6e1a24] rounded-xs px-3 py-2 text-xs">
-                    <span className="text-[10px] font-gothic font-bold uppercase text-red-400 block">
-                      Regra de Dano &amp; Sobrevivência (1ª Edição)
-                    </span>
-                    <span className="text-[#f3e8df]">{modeloAberto.regraSobrevivencia}</span>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDeclararMorto(instanciaAberta)}
+                  className="px-3.5 py-2 rounded-xs bg-[#260c11] hover:bg-red-900 border border-red-800/80 text-xs font-gothic font-bold uppercase tracking-wider text-red-200 hover:text-white flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 self-start sm:self-auto"
+                >
+                  <Skull className="w-4 h-4 text-red-400" />
+                  <span>Declarar Morto</span>
+                </button>
               </div>
 
-              {/* Corpo em 2 colunas: Combate/Disciplinas vs Vitalidade/Recursos */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* Coluna Esquerda (7 cols): Iniciativa, Ataques e Disciplinas */}
-                <div className="lg:col-span-7 space-y-6">
-                  {/* Iniciativa, Esquiva & Absorção */}
-                  <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-5 space-y-4">
-                    <h3 className="text-sm font-gothic font-bold uppercase tracking-wider text-[#d4af37] border-b border-[#3b181b] pb-2 flex items-center gap-2">
-                      <Zap className="w-4 h-4 text-[#ef4444]" />
-                      Testes de Iniciativa, Defesa &amp; Absorção
-                    </h3>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div className="bg-[#0c0709] border border-[#2d1217] rounded-xs p-3">
-                        <span className="text-[10px] font-gothic uppercase text-sky-400 font-bold block">
-                          Teste de Iniciativa
-                        </span>
-                        <span className="text-xl font-mono font-black text-white">
-                          {modeloAberto.iniciativaDados} dados
-                        </span>
-                        <p className="text-[11px] text-[#a89f91] mt-1">
-                          {modeloAberto.iniciativaDetalhe}
-                        </p>
-                      </div>
-
-                      <div className="bg-[#0c0709] border border-[#2d1217] rounded-xs p-3">
-                        <span className="text-[10px] font-gothic uppercase text-emerald-400 font-bold block">
-                          Teste de Esquiva
-                        </span>
-                        <span className="text-xl font-mono font-black text-white">
-                          {modeloAberto.esquivaDados} dados
-                        </span>
-                        <p className="text-[11px] text-[#a89f91] mt-1">
-                          Destreza + Esquiva (padrão Dif 6)
-                        </p>
-                      </div>
-
-                      <div className="bg-[#0c0709] border border-[#2d1217] rounded-xs p-3">
-                        <span className="text-[10px] font-gothic uppercase text-amber-400 font-bold block">
-                          Absorção de Dano
-                        </span>
-                        <span className="text-xl font-mono font-black text-white">
-                          {modeloAberto.absorcaoDados} dados
-                        </span>
-                        <p className="text-[11px] text-[#a89f91] mt-1">
-                          {modeloAberto.absorcaoDetalhe}
-                        </p>
-                      </div>
+              {/* Grade Principal: Atalhos da Ficha (Esquerda) + Vitalidade & Reservas (Direita) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* Atalhos da Ficha */}
+                <div className="lg:col-span-7 space-y-4">
+                  {/* Atalhos Principais de Parada */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-3.5">
+                      <span className="text-[10px] font-gothic uppercase text-sky-400 font-bold flex items-center gap-1">
+                        <Zap className="w-3 h-3" /> Iniciativa
+                      </span>
+                      <span className="text-xl font-mono font-black text-white block mt-0.5">
+                        {modeloAberto.iniciativaDados} dados
+                      </span>
+                      <span className="text-[11px] text-[#a89f91] block mt-0.5">
+                        {modeloAberto.iniciativaDetalhe}
+                      </span>
                     </div>
 
-                    {modeloAberto.armadura && (
-                      <div className="flex items-center gap-2 text-xs text-amber-200 bg-[#181014] border border-[#3b181b] px-3 py-2 rounded-xs">
-                        <Shield className="w-4 h-4 text-[#d4af37] shrink-0" />
-                        <span>
-                          <strong>Proteção:</strong> {modeloAberto.armadura}
-                        </span>
-                      </div>
-                    )}
+                    <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-3.5">
+                      <span className="text-[10px] font-gothic uppercase text-emerald-400 font-bold block">
+                        Esquiva
+                      </span>
+                      <span className="text-xl font-mono font-black text-white block mt-0.5">
+                        {modeloAberto.esquivaDados} dados
+                      </span>
+                      <span className="text-[11px] text-[#a89f91] block mt-0.5">
+                        Destreza + Esquiva
+                      </span>
+                    </div>
+
+                    <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-3.5">
+                      <span className="text-[10px] font-gothic uppercase text-amber-400 font-bold block">
+                        Absorção
+                      </span>
+                      <span className="text-xl font-mono font-black text-white block mt-0.5">
+                        {modeloAberto.absorcaoDados} dados
+                      </span>
+                      <span className="text-[11px] text-[#a89f91] block mt-0.5">
+                        {modeloAberto.absorcaoDetalhe}
+                      </span>
+                    </div>
                   </div>
 
-                  {/* Testes de Ataque */}
-                  <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-5 space-y-3">
-                    <h3 className="text-sm font-gothic font-bold uppercase tracking-wider text-[#d4af37] border-b border-[#3b181b] pb-2 flex items-center gap-2">
-                      <Swords className="w-4 h-4 text-[#ef4444]" />
-                      Testes de Ataque
+                  {/* Atalhos de Ataque */}
+                  <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-4 space-y-2.5">
+                    <h3 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] border-b border-[#3b181b] pb-1.5 flex items-center gap-1.5">
+                      <Swords className="w-3.5 h-3.5 text-[#ef4444]" />
+                      Atalhos de Ataque
                     </h3>
 
-                    <div className="space-y-2.5">
+                    <div className="space-y-2">
                       {modeloAberto.ataques.map((atk) => (
                         <div
                           key={atk.nome}
-                          className="bg-[#0d080a] border border-[#2d1217] rounded-xs p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                          className="bg-[#0d080a] border border-[#2d1217] rounded-xs px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                         >
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-sm font-bold text-white">{atk.nome}</span>
-                              <span
-                                className={`px-1.5 py-0.5 rounded-xs text-[10px] font-bold uppercase border ${
-                                  CORES_TIPO_DANO[atk.tipoDano]
-                                }`}
-                              >
-                                {atk.tipoDano}
-                              </span>
-                            </div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm font-bold text-white">{atk.nome}</span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded-xs text-[10px] font-bold uppercase border ${
+                                CORES_TIPO_DANO[atk.tipoDano]
+                              }`}
+                            >
+                              {atk.tipoDano}
+                            </span>
                             {atk.observacao && (
-                              <p className="text-[11px] text-[#a89f91]">{atk.observacao}</p>
+                              <span className="text-[11px] text-[#8e8273]">({atk.observacao})</span>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2.5 flex-wrap font-mono text-xs shrink-0">
-                            <span className="px-2 py-1 bg-[#1b1116] border border-[#3b181b] rounded-xs text-sky-300 font-bold">
-                              Parada: {atk.paradaDados}d
+                          <div className="flex items-center gap-2 font-mono text-xs shrink-0 flex-wrap">
+                            <span className="px-2 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-sky-300 font-bold">
+                              {atk.paradaDados}d
                             </span>
-                            <span className="px-2 py-1 bg-[#1b1116] border border-[#3b181b] rounded-xs text-[#d4af37]">
+                            <span className="px-2 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-[#d4af37]">
                               Dif {atk.dificuldade}
                             </span>
-                            <span className="px-2 py-1 bg-[#1b1116] border border-[#3b181b] rounded-xs text-red-300 font-bold">
-                              Dano: {atk.dano}
+                            <span className="px-2 py-0.5 bg-[#1b1116] border border-[#3b181b] rounded-xs text-red-300 font-bold">
+                              {atk.dano}
                             </span>
                           </div>
                         </div>
@@ -667,56 +634,50 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                     </div>
                   </div>
 
-                  {/* Disciplinas & Poderes com Níveis */}
-                  <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-5 space-y-3">
-                    <h3 className="text-sm font-gothic font-bold uppercase tracking-wider text-[#d4af37] border-b border-[#3b181b] pb-2 flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-purple-400" />
-                      Disciplinas, Dons &amp; Poderes
+                  {/* Disciplinas & Níveis */}
+                  <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-4 space-y-2.5">
+                    <h3 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] border-b border-[#3b181b] pb-1.5 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+                      Disciplinas &amp; Poderes
                     </h3>
 
-                    <div className="space-y-2.5">
+                    <div className="flex flex-wrap gap-2">
                       {modeloAberto.disciplinasOuPoderes.map((pod) => (
                         <div
                           key={pod.nome}
-                          className="bg-[#0d080a] border border-[#2d1217] rounded-xs p-3 space-y-1.5"
+                          className="bg-[#1a0d16] border border-purple-700/60 rounded-xs px-3 py-1.5 flex items-center gap-2.5"
                         >
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="text-xs sm:text-sm font-bold text-purple-200">
-                              {pod.nome}
-                            </span>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <div className="flex items-center gap-1">
-                                {Array.from({ length: Math.max(5, pod.nivel) }).map((_, idx) => (
-                                  <span
-                                    key={idx}
-                                    className={`w-2.5 h-2.5 rounded-full border ${
-                                      idx < pod.nivel
-                                        ? 'bg-purple-400 border-purple-200 shadow-[0_0_6px_rgba(192,132,252,0.65)]'
-                                        : 'bg-[#1a1116] border-[#4a3040]'
-                                    }`}
-                                  />
-                                ))}
-                              </div>
-                              <span className="font-mono text-xs font-bold text-[#d4af37]">
-                                Nível {pod.nivel}
-                              </span>
-                            </div>
-                          </div>
-                          {pod.resumo && (
-                            <p className="text-[11px] text-[#b9afa2] leading-relaxed">
-                              {pod.resumo}
-                            </p>
-                          )}
+                          <span className="text-xs font-bold text-purple-200">{pod.nome}</span>
+                          <span className="font-mono text-xs font-black text-[#d4af37]">
+                            {pod.nivel}
+                          </span>
                         </div>
                       ))}
                     </div>
                   </div>
+
+                  {/* Resumo Rápido de Atributos e Habilidades da Ficha */}
+                  <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-4 space-y-2 text-xs">
+                    <div>
+                      <span className="text-[10px] font-gothic font-bold uppercase text-[#d4af37] mr-2">
+                        Atributos:
+                      </span>
+                      <span className="text-[#ded6cb]">{modeloAberto.atributosResumo}</span>
+                    </div>
+                    {modeloAberto.habilidadesResumo && (
+                      <div className="pt-1 border-t border-[#261318]">
+                        <span className="text-[10px] font-gothic font-bold uppercase text-[#d4af37] mr-2">
+                          Habilidades:
+                        </span>
+                        <span className="text-[#ded6cb]">{modeloAberto.habilidadesResumo}</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                {/* Coluna Direita (5 cols): Vitalidade Marcável + Recursos + Notas */}
-                <div className="lg:col-span-5 space-y-6">
-                  {/* Vitalidade com botão + e marcação salva */}
-                  <div className="bg-[#130b0f] border border-[#522228] rounded-sm p-5 space-y-4 shadow-xl">
+                {/* Coluna Direita: Vitalidade & Reservas */}
+                <div className="lg:col-span-5 space-y-4">
+                  <div className="bg-[#130b0f] border border-[#522228] rounded-sm p-5 space-y-3 shadow-xl">
                     <VitalidadeSelector
                       niveis={instanciaAberta.vitalidade}
                       onChange={(novosNiveis) =>
@@ -729,10 +690,7 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                       permiteRemoverQualquerNivel
                     />
 
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#2d1217]">
-                      <span className="text-[10px] text-[#8e8273]">
-                        Use o botão <strong>+</strong> acima para adicionar níveis extras.
-                      </span>
+                    <div className="flex items-center justify-end pt-2 border-t border-[#2d1217]">
                       <button
                         type="button"
                         onClick={() =>
@@ -741,7 +699,7 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                             vitalidade: prev.vitalidade.map((v) => ({ ...v, dano: 'nenhum' })),
                           }))
                         }
-                        className="px-2.5 py-1 rounded-xs bg-[#1b1116] hover:bg-[#2a171f] border border-[#3b181b] text-[11px] text-[#d4af37] hover:text-white flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                        className="px-2.5 py-1 rounded-xs bg-[#1b1116] hover:bg-[#2a171f] border border-[#3b181b] text-[11px] text-[#d4af37] hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>Zerar Dano</span>
@@ -749,14 +707,13 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                     </div>
                   </div>
 
-                  {/* Controles de Força de Vontade e Reserva Especial */}
-                  <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-5 space-y-4">
-                    <h3 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] border-b border-[#3b181b] pb-2 flex items-center gap-1.5">
-                      <Flame className="w-4 h-4 text-[#ef4444]" />
-                      Reservas em Combate
+                  {/* Força de Vontade & Pontos de Sangue */}
+                  <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-4 space-y-3.5">
+                    <h3 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] border-b border-[#3b181b] pb-1.5 flex items-center gap-1.5">
+                      <Flame className="w-3.5 h-3.5 text-[#ef4444]" />
+                      Reservas
                     </h3>
 
-                    {/* Força de Vontade */}
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-[#ded6cb] font-semibold">Força de Vontade</span>
@@ -787,7 +744,8 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                                 onClick={() =>
                                   atualizarInstancia(instanciaAberta.id, (prev) => ({
                                     ...prev,
-                                    forcaDeVontadeAtual: idx + 1,
+                                    forcaDeVontadeAtual:
+                                      prev.forcaDeVontadeAtual === idx + 1 ? idx : idx + 1,
                                   }))
                                 }
                                 className={`w-4 h-4 rounded-xs border cursor-pointer transition-colors ${
@@ -817,7 +775,6 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                       </div>
                     </div>
 
-                    {/* Recurso sobrenatural se existir */}
                     {modeloAberto.recursoNome && typeof modeloAberto.recursoMax === 'number' && (
                       <div className="space-y-1.5 pt-2 border-t border-[#261318]">
                         <div className="flex items-center justify-between text-xs">
@@ -857,7 +814,11 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                                   onClick={() =>
                                     atualizarInstancia(instanciaAberta.id, (prev) => ({
                                       ...prev,
-                                      recursoAtual: idx + 1,
+                                      recursoAtual:
+                                        (prev.recursoAtual ?? modeloAberto.recursoMax ?? 0) ===
+                                        idx + 1
+                                          ? idx
+                                          : idx + 1,
                                     }))
                                   }
                                   className={`w-3.5 h-3.5 rounded-xs border cursor-pointer transition-colors ${
@@ -887,25 +848,6 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                         </div>
                       </div>
                     )}
-                  </div>
-
-                  {/* Notas de combate do Mestre */}
-                  <div className="bg-[#130b0f] border border-[#2d1217] rounded-sm p-5 space-y-2">
-                    <span className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] block">
-                      Notas da Cena / Combate
-                    </span>
-                    <textarea
-                      value={instanciaAberta.notasCombate || ''}
-                      onChange={(e) =>
-                        atualizarInstancia(instanciaAberta.id, (prev) => ({
-                          ...prev,
-                          notasCombate: e.target.value,
-                        }))
-                      }
-                      rows={3}
-                      placeholder="Ex: armadura danificada, posição no castelo, ferimento por prata..."
-                      className="w-full min-w-0 bg-[#0b0709] border border-[#3b181b] focus:border-[#d4af37] rounded-xs p-2.5 text-xs text-[#ded6cb] placeholder-[#706456] focus:outline-none resize-y"
-                    />
                   </div>
                 </div>
               </div>

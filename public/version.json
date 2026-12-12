@@ -1,6 +1,6 @@
 {
-    "version": "v1.32.0",
-    "versionCode": 1320,
-    "updatedAt": "2026-12-12T01:40:00.000Z",
-    "changelog": "feat: adiciona aba Observações com cards numerados, renomeia Biografia, botão + nos níveis de vitalidade e Bestiário exclusivo do Mestre em tela cheia"
+    "version": "v1.33.0",
+    "versionCode": 1330,
+    "updatedAt": "2026-12-12T02:05:00.000Z",
+    "changelog": "feat: corrige fichas e vitalidades do Capítulo 9 pelas páginas do livro (Servidor Guerreiro 13 níveis, Sedutor 12 níveis, Demônios, Garou, Magos, Aparições e Fadas), deixa seletor + contínuo e simplifica modal tela cheia"
 }

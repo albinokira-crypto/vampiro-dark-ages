@@ -11,31 +11,35 @@ interface VitalidadeSelectorProps {
 }
 
 const OPCOES_NIVEIS_VITALIDADE: { nome: string; penalidade: string; ordem: number }[] = [
+  { nome: 'OK', penalidade: '0', ordem: 0 },
   { nome: 'Escoriado', penalidade: '0', ordem: 0 },
   { nome: 'Machucado', penalidade: '-1', ordem: 1 },
   { nome: 'Ferido', penalidade: '-1', ordem: 2 },
   { nome: 'Ferido Gravemente', penalidade: '-2', ordem: 3 },
   { nome: 'Espancado', penalidade: '-2', ordem: 4 },
-  { nome: 'Aleijado', penalidade: '-5', ordem: 5 },
-  { nome: 'Incapacitado', penalidade: 'Incapaz', ordem: 6 },
+  { nome: 'Ferimento (-3)', penalidade: '-3', ordem: 5 },
+  { nome: 'Aleijado', penalidade: '-5', ordem: 6 },
+  { nome: 'Incapacitado', penalidade: 'Incapaz', ordem: 7 },
+  { nome: 'Dispersado', penalidade: 'Dispersado', ordem: 8 },
 ];
 
 function obterOrdemNivel(nivel: NivelVitalidade): number {
   const nomeNorm = (nivel.nome || '').toLowerCase().trim();
-  if (nomeNorm.includes('escoriado')) return 0;
+  if (nomeNorm === 'ok' || nomeNorm.includes('escoriado')) return 0;
   if (nomeNorm.includes('machucado')) return 1;
   if (nomeNorm === 'ferido' || nomeNorm.startsWith('ferido ')) {
     if (nomeNorm.includes('gravemente')) return 3;
     return 2;
   }
   if (nomeNorm.includes('espancado')) return 4;
-  if (nomeNorm.includes('aleijado')) return 5;
-  if (nomeNorm.includes('incapacitado')) return 6;
+  if (nivel.penalidade === '-3' || nomeNorm.includes('-3')) return 5;
+  if (nomeNorm.includes('aleijado') || nivel.penalidade === '-5') return 6;
+  if (nomeNorm.includes('dispersado') || nivel.penalidade.toLowerCase() === 'dispersado') return 8;
+  if (nomeNorm.includes('incapacitado') || nivel.penalidade.toLowerCase() === 'incapaz') return 7;
   if (nivel.penalidade === '0') return 0;
   if (nivel.penalidade === '-1') return 2;
   if (nivel.penalidade === '-2') return 4;
-  if (nivel.penalidade === '-5') return 5;
-  return 6;
+  return 7;
 }
 
 export const VitalidadeSelector: React.FC<VitalidadeSelectorProps> = ({
@@ -92,7 +96,6 @@ export const VitalidadeSelector: React.FC<VitalidadeSelectorProps> = ({
     }
     copia.splice(indiceInsercao, 0, novoNivel);
     onChange(copia);
-    setMenuAdicionarAberto(false);
   };
 
   const handleRemoverNivel = (id: string) => {
@@ -141,7 +144,7 @@ export const VitalidadeSelector: React.FC<VitalidadeSelectorProps> = ({
             <button
               type="button"
               onClick={() => setMenuAdicionarAberto((prev) => !prev)}
-              title="Adicionar mais um nível de vitalidade"
+              title={menuAdicionarAberto ? 'Fechar opções de vitalidade' : 'Adicionar níveis de vitalidade'}
               className={`w-5 h-5 rounded-xs border flex items-center justify-center transition-colors cursor-pointer ${
                 menuAdicionarAberto
                   ? 'bg-[#8b0000] text-white border-[#ef4444]'
@@ -161,15 +164,16 @@ export const VitalidadeSelector: React.FC<VitalidadeSelectorProps> = ({
         <div className="bg-[#180d12] border border-[#522228] rounded-xs p-2.5 space-y-2 animate-fadeIn">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-gothic font-bold uppercase tracking-wider text-[#d4af37]">
-              Qual nível de vitalidade adicionar?
+              Clique para adicionar quantos níveis quiser:
             </span>
             <button
               type="button"
               onClick={() => setMenuAdicionarAberto(false)}
-              className="text-[#8e8273] hover:text-white cursor-pointer p-0.5"
+              className="px-2 py-0.5 rounded-xs bg-[#26131a] hover:bg-[#3b181b] border border-[#522228] text-[10px] font-bold text-[#ded6cb] hover:text-white cursor-pointer flex items-center gap-1"
               title="Fechar seleção"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3 h-3" />
+              <span>Fechar</span>
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -178,7 +182,7 @@ export const VitalidadeSelector: React.FC<VitalidadeSelectorProps> = ({
                 key={op.nome}
                 type="button"
                 onClick={() => handleAdicionarNivel(op)}
-                className="px-2 py-1 text-[11px] rounded-xs bg-[#241318] hover:bg-[#8b0000] border border-[#4a2228] hover:border-[#ef4444] text-[#ded6cb] hover:text-white transition-colors cursor-pointer flex items-center gap-1"
+                className="px-2 py-1 text-[11px] rounded-xs bg-[#241318] hover:bg-[#8b0000] active:scale-95 border border-[#4a2228] hover:border-[#ef4444] text-[#ded6cb] hover:text-white transition-all cursor-pointer flex items-center gap-1"
               >
                 <Plus className="w-3 h-3 text-[#d4af37]" />
                 <span>{op.nome}</span>
@@ -217,7 +221,7 @@ export const VitalidadeSelector: React.FC<VitalidadeSelectorProps> = ({
                 )}
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <span className="w-14 text-right font-mono text-[11px] text-[#a89f91]">
+                <span className="w-20 text-right font-mono text-[11px] text-[#a89f91]">
                   {n.penalidade}
                 </span>
                 <button
