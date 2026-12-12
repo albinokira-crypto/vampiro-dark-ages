@@ -1366,3 +1366,13 @@ export function buscarDetalhesPoderBestiario(nome: string): DisciplinaTestesInfo
     }) || null
   );
 }
+
+export function listarNomesDisciplinasBestiario(): string[] {
+  const conjunto = new Set<string>();
+  [...TESTES_DISCIPLINAS_1E, ...OUTRAS_DISCIPLINAS_TESTES, ...PODERES_EXTRAS_BESTIARIO].forEach(
+    (d) => {
+      if (d.nome) conjunto.add(d.nome);
+    }
+  );
+  return Array.from(conjunto).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}

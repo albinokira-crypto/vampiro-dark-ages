@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown } from 'lucide-react';
 
 export interface OpcaoSelect {
@@ -48,6 +48,7 @@ export const SelectDarkAgesField: React.FC<SelectDarkAgesFieldProps> = ({
   const [modoCustom, setModoCustom] = useState<boolean>(
     !ehOpcaoConhecida && Boolean(value) && value.trim() !== ''
   );
+  const customInputRef = useRef<HTMLInputElement>(null);
   const [customTexto, setCustomTexto] = useState<string>(
     !ehOpcaoConhecida ? value || '' : ''
   );
@@ -67,6 +68,7 @@ export const SelectDarkAgesField: React.FC<SelectDarkAgesFieldProps> = ({
     if (val === '__custom__') {
       setModoCustom(true);
       setCustomTexto(value || '');
+      setTimeout(() => customInputRef.current?.focus(), 0);
     } else {
       setModoCustom(false);
       setCustomTexto('');
@@ -98,7 +100,10 @@ export const SelectDarkAgesField: React.FC<SelectDarkAgesFieldProps> = ({
                 onClick={() => {
                   const prox = !modoCustom;
                   setModoCustom(prox);
-                  if (prox) setCustomTexto(value || '');
+                  if (prox) {
+                    setCustomTexto(value || '');
+                    setTimeout(() => customInputRef.current?.focus(), 0);
+                  }
                 }}
                 title={
                   modoCustom
@@ -128,6 +133,7 @@ export const SelectDarkAgesField: React.FC<SelectDarkAgesFieldProps> = ({
           {modoCustom ? (
             <div className="flex items-center gap-1.5 animate-fadeIn">
               <input
+                ref={customInputRef}
                 type="text"
                 value={customTexto}
                 onChange={(e) => {
@@ -140,7 +146,6 @@ export const SelectDarkAgesField: React.FC<SelectDarkAgesFieldProps> = ({
                 }}
                 placeholder={placeholder || 'Digite personalizado...'}
                 className="w-full bg-[#1e1317] border border-[#d4af37]/60 focus:border-[#d4af37] text-[11px] sm:text-xs text-[#ded6cb] font-semibold px-2 py-1 rounded-xs focus:outline-hidden min-h-[28px] sm:min-h-[30px]"
-                autoFocus
               />
               <button
                 type="button"

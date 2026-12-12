@@ -101,8 +101,18 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
   const [ficha, setFicha] = useState<Personagem>(() => normalizarPersonagem(personagem));
   const [configMesa, setConfigMesa] = useState(() => storageService.getConfiguracaoMesa());
   const [hasChanges, setHasChanges] = useState<boolean>(false);
-  type AbaFicha = 'caracteristicas' | 'combate' | 'equipamentos' | 'magia' | 'biografia' | 'observacoes';
+  type AbaFicha = 'caracteristicas' | 'equipamentos' | 'magia' | 'biografia' | 'observacoes';
   const [abaAtiva, setAbaAtiva] = useState<AbaFicha>('caracteristicas');
+
+  const handleSelecionarAba = (novaAba: AbaFicha) => {
+    setAbaAtiva(novaAba);
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  };
   const [novaObservacaoTexto, setNovaObservacaoTexto] = useState<string>('');
   const [obsEditandoId, setObsEditandoId] = useState<string | null>(null);
   const [obsEditandoTexto, setObsEditandoTexto] = useState<string>('');
@@ -2347,7 +2357,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
           <div className="flex items-center gap-1 bg-[#160d11] p-1 rounded-sm border border-[#3b181b] flex-wrap">
             <button
               type="button"
-              onClick={() => setAbaAtiva('caracteristicas')}
+              onClick={() => handleSelecionarAba('caracteristicas')}
               className={`px-2.5 sm:px-3 py-1.5 rounded-xs text-xs font-gothic tracking-wider font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 abaAtiva === 'caracteristicas'
                   ? 'bg-[#8b0000] text-white shadow-[0_0_10px_rgba(239,68,68,0.4)]'
@@ -2359,19 +2369,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setAbaAtiva('combate')}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-xs text-xs font-gothic tracking-wider font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                abaAtiva === 'combate'
-                  ? 'bg-[#8b0000] text-white shadow-[0_0_10px_rgba(239,68,68,0.4)]'
-                  : 'text-[#a89f91] hover:text-white hover:bg-[#251419]'
-              }`}
-            >
-              <Swords className="w-3.5 h-3.5" />
-              <span>2. Combate & XP</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setAbaAtiva('equipamentos')}
+              onClick={() => handleSelecionarAba('equipamentos')}
               className={`px-2.5 sm:px-3 py-1.5 rounded-xs text-xs font-gothic tracking-wider font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 abaAtiva === 'equipamentos'
                   ? 'bg-[#8b0000] text-white shadow-[0_0_10px_rgba(239,68,68,0.4)]'
@@ -2379,11 +2377,11 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               }`}
             >
               <Shield className="w-3.5 h-3.5" />
-              <span>3. Equipamentos</span>
+              <span>2. Equipamentos</span>
             </button>
             <button
               type="button"
-              onClick={() => setAbaAtiva('magia')}
+              onClick={() => handleSelecionarAba('magia')}
               className={`px-2.5 sm:px-3 py-1.5 rounded-xs text-xs font-gothic tracking-wider font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 abaAtiva === 'magia'
                   ? 'bg-[#8b0000] text-white shadow-[0_0_10px_rgba(239,68,68,0.4)]'
@@ -2391,11 +2389,11 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>4. Magia & Rituais</span>
+              <span>3. Magia & Rituais</span>
             </button>
             <button
               type="button"
-              onClick={() => setAbaAtiva('biografia')}
+              onClick={() => handleSelecionarAba('biografia')}
               className={`px-2.5 sm:px-3 py-1.5 rounded-xs text-xs font-gothic tracking-wider font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 abaAtiva === 'biografia'
                   ? 'bg-[#8b0000] text-white shadow-[0_0_10px_rgba(239,68,68,0.4)]'
@@ -2403,11 +2401,11 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               }`}
             >
               <Scroll className="w-3.5 h-3.5" />
-              <span>5. Biografia</span>
+              <span>4. Biografia</span>
             </button>
             <button
               type="button"
-              onClick={() => setAbaAtiva('observacoes')}
+              onClick={() => handleSelecionarAba('observacoes')}
               className={`px-2.5 sm:px-3 py-1.5 rounded-xs text-xs font-gothic tracking-wider font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 abaAtiva === 'observacoes'
                   ? 'bg-[#8b0000] text-white shadow-[0_0_10px_rgba(239,68,68,0.4)]'
@@ -2415,7 +2413,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>6. Observações</span>
+              <span>5. Observações</span>
               {(ficha.observacoes?.length || 0) > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/40 text-[#d4af37] border border-white/10">
                   {ficha.observacoes?.length}
@@ -2465,6 +2463,18 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </button>
                 )}
               </div>
+
+              {historicoTransacoesXP.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleDesfazerUltimaCompra}
+                  title="Desfazer a última compra de XP desta edição"
+                  className="px-2.5 py-1 rounded-xs text-[11px] font-bold text-amber-200 bg-amber-950/60 hover:bg-amber-900/70 border border-amber-700/80 flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Desfazer XP ({historicoTransacoesXP.length})</span>
+                </button>
+              )}
 
               {/* Opção Exclusiva do Mestre: Reabilitar / Travar Modo de Criação */}
               {usuarioAtual.role === 'mestre' && ficha.tipo !== 'npc' && (
@@ -2739,8 +2749,9 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
           <div className="absolute right-[-100px] top-[-100px] w-96 h-96 rounded-full bg-[#8b0000]/5 blur-3xl pointer-events-none" />
 
           {/* ========================================================================= */}
-          {/* CABEÇALHO PERMANENTE DA FICHA (Foto à Esquerda + 3 Linhas de Informações) */}
+          {/* CABEÇALHO DA FICHA (Visível apenas na aba 1. Características) */}
           {/* ========================================================================= */}
+          {abaAtiva === 'caracteristicas' && (
           <div className="border-b-2 border-[#522228] pb-3">
             <div className="flex flex-row items-start gap-2 sm:gap-4">
               {/* Foto no Canto Superior Esquerdo */}
@@ -2835,6 +2846,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               </div>
             </div>
           </div>
+          )}
 
           <SmoothReveal triggerKey={abaAtiva} variant="tab" animateOnMount={false}>
           {/* ========================================================================= */}
@@ -4105,245 +4117,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
           )}
 
           {/* ========================================================================= */}
-          {/* ABA 2: EXPERIÊNCIA E COMBATE */}
-          {/* ========================================================================= */}
-          {abaAtiva === 'combate' && (
-            <div className="space-y-8 animate-fadeIn">
-              {/* CONTROLE DE EXPERIÊNCIA (XP) */}
-              <div className="bg-[#140e11] p-5 rounded-sm border border-[#2d1217] space-y-4">
-                <div className="flex items-center justify-between border-b border-[#3b181b] pb-2 flex-wrap gap-2">
-                  <div>
-                    <h3 className="text-lg font-gothic font-bold text-[#d4af37] tracking-wider uppercase">
-                      Controle de Experiência (XP)
-                    </h3>
-                    <span className="text-[11px] text-[#8e8273]">
-                      Somente leitura: a concessão e ajuste de XP é exclusiva do Mestre pelo botão &quot;Distribuir XP&quot;. O saldo é descontado automaticamente ao evoluir a ficha.
-                    </span>
-                  </div>
-                  <span className="text-xs text-[#ef4444] font-mono">
-                    Total Acumulado: {Number(ficha.xp.atual) + Number(ficha.xp.totalGasto)} XP
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="bg-[#1c1216] p-3 rounded-sm border border-[#3b181b]">
-                    <span className="text-[11px] font-gothic font-bold uppercase text-[#a89f91] block mb-1">
-                      Experiência Atual Disponível
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      disabled
-                      readOnly
-                      value={ficha.xp.atual}
-                      className="w-full bg-[#100b0e] border border-[#522228] px-3 py-1.5 text-lg font-bold text-[#d4af37] rounded-xs focus:outline-none opacity-90 cursor-not-allowed"
-                    />
-                  </div>
-                  <div className="bg-[#1c1216] p-3 rounded-sm border border-[#3b181b]">
-                    <span className="text-[11px] font-gothic font-bold uppercase text-[#a89f91] block mb-1">
-                      Total de Experiência Gasto
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      disabled
-                      readOnly
-                      value={ficha.xp.totalGasto}
-                      className="w-full bg-[#100b0e] border border-[#522228] px-3 py-1.5 text-lg font-bold text-[#8e8273] rounded-xs focus:outline-none opacity-90 cursor-not-allowed"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <InlineField
-                    label="Histórico de Gastos e Ganhos de XP"
-                    value={ficha.xp.historico}
-                    onChange={() => {}}
-                    multiline
-                    rows={4}
-                    placeholder="O histórico de sessões, missões e evolução de traços aparecerá aqui automaticamente."
-                    readonly
-                  />
-                </div>
-
-                {/* Desfazer Compras de XP Pendentes */}
-                {historicoTransacoesXP.length > 0 && (
-                  <div className="bg-[#1b1014] border border-amber-800/60 p-3 rounded-xs flex items-center justify-between">
-                    <span className="text-xs text-amber-300 font-semibold flex items-center gap-1.5">
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      {historicoTransacoesXP.length} evolução(ões) recente(s) aguardando confirmação ao salvar.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleDesfazerUltimaCompra}
-                      className="px-3 py-1 bg-amber-950/60 hover:bg-amber-900/60 text-amber-200 border border-amber-700 rounded-xs text-xs font-bold cursor-pointer"
-                    >
-                      ↩ Desfazer Última Compra
-                    </button>
-                  </div>
-                )}
-
-                {/* Tabela de Referência de Custos em XP */}
-                <div className="bg-[#0f0a0d] p-3 rounded-xs border border-[#2d1217] space-y-2 text-[11px] text-[#a89f91]">
-                  <span className="font-gothic font-bold uppercase tracking-wider text-[#d4af37] block">
-                    📜 Regras Oficiais de Custo de XP
-                  </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                    <div className="bg-[#160f13] p-2 rounded-xs border border-[#241318]">
-                      <strong className="text-white block">Atributos</strong>
-                      <span>Nível Atual × 4</span>
-                    </div>
-                    <div className="bg-[#160f13] p-2 rounded-xs border border-[#241318]">
-                      <strong className="text-white block">Habilidades</strong>
-                      <span>Nova: 3 XP • Evolução: Nível Atual × 2</span>
-                    </div>
-                    <div className="bg-[#160f13] p-2 rounded-xs border border-amber-900/50 bg-amber-950/20">
-                      <strong className="text-amber-300 block">Habilidades Secundárias</strong>
-                      <span className="text-amber-200">Nova: 2 XP • Evolução: Nível Atual × 1</span>
-                    </div>
-                    <div className="bg-[#160f13] p-2 rounded-xs border border-[#241318]">
-                      <strong className="text-white block">Disciplinas</strong>
-                      <span>Nova: 10 XP • Clã: Nível × 5 • Outras: Nível × 7</span>
-                    </div>
-                    <div className="bg-[#160f13] p-2 rounded-xs border border-[#241318]">
-                      <strong className="text-white block">Trilhas Taumatúrgicas</strong>
-                      <span>Nova: 7 XP • Primária: Nível × 4 • Outras: Nível × 5</span>
-                    </div>
-                    <div className="bg-[#160f13] p-2 rounded-xs border border-[#241318]">
-                      <strong className="text-white block">Força de Vontade</strong>
-                      <span>Custo igual ao Nível Atual</span>
-                    </div>
-                    <div className="bg-[#160f13] p-2 rounded-xs border border-[#241318]">
-                      <strong className="text-white block">Caminho / Humanidade</strong>
-                      <span>Nível Atual × 2</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* COMBATE: PAINEL GERAL, ARMAS E ARMADURAS */}
-              <div className="space-y-6">
-                {/* PAINEL DE VISÃO GERAL DE COMBATE & PROTEÇÃO (1ª EDIÇÃO) */}
-                <div className="bg-[#120a0e] p-4 sm:p-5 rounded-sm border border-[#3b181b] space-y-4 shadow-lg">
-                  <div className="flex items-center justify-between border-b border-[#3b181b] pb-2 flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
-                      <Shield className="w-5 h-5 text-[#d4af37]" />
-                      <h3 className="text-sm sm:text-base font-gothic font-bold text-[#d4af37] tracking-wider uppercase">
-                        Parâmetros Automáticos de Combate & Proteção (1ª Edição)
-                      </h3>
-                    </div>
-                    <span className="text-[10px] text-[#a89f91] bg-[#1d1015] px-2 py-0.5 rounded border border-[#522228]">
-                      Livro de Regras (1996) • Cálculos Automáticos
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 text-center">
-                    {/* Absorção Letal / Contusão */}
-                    <div className="bg-[#180e13] p-2.5 rounded border border-[#2d1217] flex flex-col justify-between">
-                      <span className="text-[10px] uppercase font-gothic text-[#a89f91] block">
-                        Absorção Normal
-                      </span>
-                      <div className="my-1">
-                        <span className="text-xl font-bold text-green-400 font-mono">
-                          {statusCombate.absorcaoDanoNormal}
-                        </span>
-                        <span className="text-xs text-[#a89f91] ml-0.5">dados</span>
-                      </div>
-                      <span className="text-[9px] text-[#8e8273]">
-                        Vig {statusCombate.vigorBase} + Fort {statusCombate.fortitudeNivel} + Arm {statusCombate.totalClasseArmadura}
-                      </span>
-                    </div>
-
-                    {/* Absorção Agravada */}
-                    <div className="bg-[#180e13] p-2.5 rounded border border-[#2d1217] flex flex-col justify-between">
-                      <span className="text-[10px] uppercase font-gothic text-[#a89f91] block">
-                        Absorção Agravada
-                      </span>
-                      <div className="my-1">
-                        <span className={`text-xl font-bold font-mono ${statusCombate.absorcaoDanoAgravado > 0 ? 'text-amber-400' : 'text-[#8e8273]'}`}>
-                          {statusCombate.absorcaoDanoAgravado}
-                        </span>
-                        <span className="text-xs text-[#a89f91] ml-0.5">dados</span>
-                      </div>
-                      <span className="text-[9px] text-[#8e8273]">
-                        {statusCombate.absorcaoDanoAgravado > 0 ? 'Fortitude' : 'Sem Fortitude'}
-                      </span>
-                    </div>
-
-                    {/* Destreza Efetiva */}
-                    <div className="bg-[#180e13] p-2.5 rounded border border-[#2d1217] flex flex-col justify-between">
-                      <span className="text-[10px] uppercase font-gothic text-[#a89f91] block">
-                        Destreza Efetiva
-                      </span>
-                      <div className="my-1">
-                        <span className={`text-xl font-bold font-mono ${statusCombate.totalPenalidadeArmadura < 0 ? 'text-amber-300' : 'text-white'}`}>
-                          {statusCombate.destrezaEfetiva}
-                        </span>
-                        <span className="text-xs text-[#a89f91] ml-0.5">pts</span>
-                      </div>
-                      <span className="text-[9px] text-[#8e8273]">
-                        Base {statusCombate.destrezaBase} {statusCombate.totalPenalidadeArmadura < 0 ? `(${statusCombate.totalPenalidadeArmadura} arm.)` : '(sem ônus)'}
-                      </span>
-                    </div>
-
-                    {/* Esquiva Efetiva */}
-                    <div className="bg-[#180e13] p-2.5 rounded border border-[#2d1217] flex flex-col justify-between">
-                      <span className="text-[10px] uppercase font-gothic text-[#a89f91] block">
-                        Parada de Esquiva
-                      </span>
-                      <div className="my-1">
-                        <span className="text-xl font-bold text-sky-400 font-mono">
-                          {statusCombate.esquivaEfetiva}
-                        </span>
-                        <span className="text-xs text-[#a89f91] ml-0.5">dados</span>
-                      </div>
-                      <span className="text-[9px] text-[#8e8273]">
-                        Des Efetiva + Esquiva
-                      </span>
-                    </div>
-
-                    {/* Iniciativa Base */}
-                    <div className="bg-[#180e13] p-2.5 rounded border border-[#2d1217] flex flex-col justify-between">
-                      <span className="text-[10px] uppercase font-gothic text-[#a89f91] block">
-                        Iniciativa Base
-                      </span>
-                      <div className="my-1">
-                        <span className="text-xl font-bold text-purple-400 font-mono">
-                          {statusCombate.iniciativaBase}
-                        </span>
-                        <span className="text-xs text-[#a89f91] ml-0.5">+ 1d10</span>
-                      </div>
-                      <span className="text-[9px] text-[#8e8273]">
-                        Pront + Rac
-                        {statusCombate.rapidezNivel > 0 ? ` + Rap ${statusCombate.rapidezNivel}` : ''}
-                        {statusCombate.saqueRapidoNivel > 0 ? ` + Saque ${statusCombate.saqueRapidoNivel}` : ''}
-                        {statusCombate.penalidadeIniciativa < 0 ? ` ${statusCombate.penalidadeIniciativa} arm.` : ''}
-                      </span>
-                    </div>
-
-                    {/* Potência no Dano */}
-                    <div className="bg-[#180e13] p-2.5 rounded border border-[#2d1217] flex flex-col justify-between">
-                      <span className="text-[10px] uppercase font-gothic text-[#a89f91] block">
-                        Bônus de Potência
-                      </span>
-                      <div className="my-1">
-                        <span className={`text-xl font-bold font-mono ${statusCombate.potenciaNivel > 0 ? 'text-red-400' : 'text-[#8e8273]'}`}>
-                          +{statusCombate.potenciaNivel}
-                        </span>
-                        <span className="text-xs text-[#a89f91] ml-0.5">suc. auto</span>
-                      </div>
-                      <span className="text-[9px] text-[#8e8273]">
-                        Dano Corpo a Corpo
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* ABA 3: EQUIPAMENTOS, ARMAS E ARMADURAS */}
+          {/* ABA 2: EQUIPAMENTOS, ARMAS E ARMADURAS */}
           {/* ========================================================================= */}
           {abaAtiva === 'equipamentos' && (
             <div className="space-y-8 animate-fadeIn">
