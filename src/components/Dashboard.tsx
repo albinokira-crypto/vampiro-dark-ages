@@ -114,6 +114,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
     };
   }, [usuarioAtual.id, usuarioAtual.role]);
 
+  useEffect(() => {
+    const onBackEvent = (e: Event) => {
+      if (abaMestre !== 'fichas') {
+        e.preventDefault();
+        setAbaMestre('fichas');
+        return;
+      }
+      if (abaPrincipal !== 'fichas') {
+        e.preventDefault();
+        setAbaPrincipal('fichas');
+      }
+    };
+    window.addEventListener('vampiro-dashboard-back', onBackEvent);
+    return () => window.removeEventListener('vampiro-dashboard-back', onBackEvent);
+  }, [abaMestre, abaPrincipal]);
+
   const handleExcluir = async (e: React.MouseEvent, id: string, nome: string) => {
     e.stopPropagation();
     if (confirm(`Tem certeza que deseja destruir a ficha de "${nome}" nas chamas da Inquisição?`)) {

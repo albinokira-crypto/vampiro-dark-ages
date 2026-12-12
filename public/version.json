@@ -1,6 +1,6 @@
-{
-    "version": "v1.40.0",
-    "versionCode": 1400,
-    "updatedAt": "2026-12-12T04:32:00.000Z",
-    "changelog": "feat(bestiario): adiciona Montante (Força + 8, Dif 8, For Mín 5) ao catálogo de armas e remove Escudos do seletor de armas dos monstros"
+﻿{
+    "version":  "v1.40.1",
+    "versionCode":  1401,
+    "updatedAt":  "2026-12-12T15:19:25.192Z",
+    "changelog":  "feat(vampiro): trava rolagem de modais e corrige botao voltar com confirmacao de saida"
 }

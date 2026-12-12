@@ -1349,3 +1349,13 @@
     transform: none !important;
   }
 }
+
+html.modal-scroll-locked,
+body.modal-scroll-locked {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+.fixed.inset-0 {
+  overscroll-behavior: contain;
+}

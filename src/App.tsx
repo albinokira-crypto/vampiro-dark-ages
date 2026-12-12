@@ -14,10 +14,13 @@ import { PainelConfigMestre } from './components/PainelConfigMestre';
 import { ModalPaletaCores } from './components/ModalPaletaCores';
 import { SplashScreen } from './components/SplashScreen';
 import { SmoothReveal } from './components/SmoothReveal';
-import { useModalSmoothReveal } from './utils/smoothReveal';
+import {
+  pushVampiroHistoryEntry,
+  restoreVampiroAppEntry,
+  useModalSmoothReveal,
+} from './utils/smoothReveal';
 
 export function App() {
-  useModalSmoothReveal();
   const [splashAtivo, setSplashAtivo] = useState(true);
   const [usuarioAtual, setUsuarioAtual] = useState<User | null>(() =>
     storageService.getUsuarioAtual()
@@ -25,10 +28,33 @@ export function App() {
   const [personagemAtivoId, setPersonagemAtivoId] = useState<string | null>(null);
   const [modalConfigMestreAberto, setModalConfigMestreAberto] = useState(false);
   const [modalPaletaAberto, setModalPaletaAberto] = useState(false);
+  const [modalSairAberto, setModalSairAberto] = useState(false);
   const [novaVersaoDisponivel, setNovaVersaoDisponivel] = useState<string | null>(null);
 
   const personagemAtivoIdRef = useRef<string | null>(personagemAtivoId);
-  personagemAtivoIdRef.current = personagemAtivoId;
+  const modalSairAbertoRef = useRef(modalSairAberto);
+  useEffect(() => {
+    personagemAtivoIdRef.current = personagemAtivoId;
+    modalSairAbertoRef.current = modalSairAberto;
+  }, [personagemAtivoId, modalSairAberto]);
+
+  useModalSmoothReveal({
+    onExitModalClose: () => {
+      if (!modalSairAbertoRef.current) return false;
+      setModalSairAberto(false);
+      return true;
+    },
+    onAppBack: () => {
+      if (personagemAtivoIdRef.current) {
+        setPersonagemAtivoId(null);
+        return true;
+      }
+      const ev = new CustomEvent('vampiro-dashboard-back', { cancelable: true });
+      window.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    },
+    onRequestExit: () => setModalSairAberto(true),
+  });
 
   useEffect(() => {
     storageService.carregarConfiguracaoMesaRemota();
@@ -108,6 +134,7 @@ export function App() {
       alert('Acesso restrito: Esta ficha é exclusiva do Narrador ou não foi encontrada.');
       return;
     }
+    pushVampiroHistoryEntry();
     setPersonagemAtivoId(id);
     forcarScrollTopo();
   };
@@ -116,6 +143,7 @@ export function App() {
     if (!usuarioAtual) return;
     if (tipo === 'npc' && usuarioAtual.role !== 'mestre') return;
     const novo = storageService.criarNovoPersonagem(usuarioAtual, tipo);
+    pushVampiroHistoryEntry();
     setPersonagemAtivoId(novo.id);
     forcarScrollTopo();
   };
@@ -128,6 +156,63 @@ export function App() {
     setPersonagemAtivoId(null);
     forcarScrollTopo();
   };
+
+  const modalConfirmacaoSaida = modalSairAberto ? (
+    <div
+      data-exit-confirm="true"
+      className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-xs flex items-center justify-center p-4"
+      onClick={() => {
+        setModalSairAberto(false);
+        restoreVampiroAppEntry();
+      }}
+    >
+      <div
+        className="w-full max-w-sm bg-[#120a0e] border border-[#8b0000] rounded-sm shadow-2xl p-6 text-center space-y-4 text-[#ded6cb]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="text-lg font-gothic font-bold uppercase tracking-wider text-[#d4af37]">
+          Sair do Aplicativo?
+        </h3>
+        <p className="text-sm text-[#c7bdb1] font-serif leading-relaxed">
+          Você está na tela inicial. Deseja realmente sair de Vampiro: A Idade das Trevas?
+        </p>
+        <div className="grid grid-cols-2 gap-3 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              setModalSairAberto(false);
+              restoreVampiroAppEntry();
+            }}
+            className="px-4 py-2.5 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs border border-[#522228] bg-[#1c1015] hover:bg-[#2a151e] text-[#ded6cb] cursor-pointer"
+          >
+            Ficar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              (window as Window & { __vampiroAllowExit?: boolean }).__vampiroAllowExit = true;
+              setModalSairAberto(false);
+              try {
+                window.history.back();
+                window.setTimeout(() => {
+                  try {
+                    window.close();
+                  } catch {
+                    // ignore
+                  }
+                }, 120);
+              } catch {
+                // ignore
+              }
+            }}
+            className="px-4 py-2.5 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs bg-[#8b0000] hover:bg-[#a30d12] text-white cursor-pointer"
+          >
+            Sair
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
 
   // Splash Screen de abertura: NADA do sistema é renderizado enquanto o splash estiver ativo
   if (splashAtivo) {
@@ -145,6 +230,7 @@ export function App() {
         {modalPaletaAberto && (
           <ModalPaletaCores onFechar={() => setModalPaletaAberto(false)} />
         )}
+        {modalConfirmacaoSaida}
       </>
     );
   }
@@ -198,6 +284,8 @@ export function App() {
       {modalPaletaAberto && (
         <ModalPaletaCores onFechar={() => setModalPaletaAberto(false)} />
       )}
+
+      {modalConfirmacaoSaida}
     </div>
   );
 }
