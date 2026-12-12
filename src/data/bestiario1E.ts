@@ -3,6 +3,11 @@ import type {
   CriaturaBestiarioModelo,
   NivelVitalidade,
 } from '../types';
+import {
+  TESTES_DISCIPLINAS_1E,
+  type DisciplinaTestesInfo,
+} from './testesDisciplinas1E';
+import { OUTRAS_DISCIPLINAS_TESTES } from './outrasDisciplinas';
 
 export const CATEGORIAS_BESTIARIO_INFO: Record<
   CategoriaBestiario,
@@ -1155,3 +1160,209 @@ export const BESTIARIO_DARK_AGES_1E: CriaturaBestiarioModelo[] = [
     ]),
   },
 ];
+
+const PODERES_EXTRAS_BESTIARIO: DisciplinaTestesInfo[] = [
+  {
+    id: 'demencia',
+    nome: 'Demência',
+    nomeIngles: 'Dementation',
+    clasTipicos: ['Malkavian', 'Demônios Sedutores'],
+    descricaoGeral:
+      'Poder de canalizar a loucura primordial para desestabilizar emoções, induzir alucinações e fraturar mentes.',
+    poderes: [
+      {
+        nomePoder: 'Paixão',
+        nivel: 1,
+        paradaDados: 'Carisma + Empatia',
+        dificuldade: 'Humanidade/Trilha do alvo',
+        custo: 'Nenhum',
+        duracao: 'Uma cena',
+        efeito:
+          'Amplifica ou reprime drasticamente uma emoção já presente na vítima, alterando dificuldades sociais e de autocontrole.',
+      },
+      {
+        nomePoder: 'Assombração da Alma',
+        nivel: 2,
+        paradaDados: 'Manipulação + Lábia',
+        dificuldade: 'Percepção + Autocontrole do alvo',
+        custo: '1 Ponto de Sangue',
+        duracao: '1 a várias noites (conforme sucessos)',
+        efeito:
+          'Implanta visões periféricas perturbadoras, sussurros e pesadelos sensoriais constantes que abalam o alvo.',
+      },
+      {
+        nomePoder: 'Olhos do Caos',
+        nivel: 3,
+        paradaDados: 'Percepção + Ocultismo',
+        dificuldade: 'Variável (geralmente 7)',
+        custo: 'Nenhum',
+        duracao: 'Um olhar / cena',
+        efeito:
+          'Enxerga a verdadeira natureza oculta, falhas psicológicas ou perturbações no padrão da alma de alguém.',
+      },
+    ],
+  },
+  {
+    id: 'fe_verdadeira',
+    nome: 'Fé Verdadeira',
+    nomeIngles: 'True Faith',
+    clasTipicos: ['Inquisidores', 'Sacerdotes Devotos'],
+    descricaoGeral:
+      'Poder milagroso dos mortais devotos capazes de repelir cainitas, resistir a poderes mentais e queimar criaturas malditas.',
+    poderes: [
+      {
+        nomePoder: 'Repelir Cainitas',
+        nivel: 1,
+        paradaDados: 'Fé Verdadeira',
+        dificuldade: 'Força de Vontade do vampiro',
+        custo: 'Nenhum (brandir símbolo sagrado)',
+        duracao: 'Enquanto mantiver a fé erguida',
+        efeito:
+          'Cada sucesso obriga o cainita a recuar 1 passo ou impede aproximação; 5+ sucessos causam dano Agravado se tocar.',
+      },
+      {
+        nomePoder: 'Resistência Sagrada & Chama Protetora',
+        nivel: 2,
+        paradaDados: 'Fé Verdadeira + Força de Vontade',
+        dificuldade: '6',
+        custo: '1 Ponto de Força de Vontade',
+        duracao: 'Uma cena',
+        efeito:
+          'Adiciona a Fé Verdadeira para resistir a Dominação e Presença; o toque do símbolo sagrado causa dano Agravado.',
+      },
+      {
+        nomePoder: 'Exorcismo & Purificação',
+        nivel: 3,
+        paradaDados: 'Fé Verdadeira (vs Fé/Vontade oposta)',
+        dificuldade: '7',
+        custo: '1 Ponto de Força de Vontade',
+        duracao: 'Instantânea',
+        efeito:
+          'Expulsa espíritos/demônios menores, dissipa Ofuscação ilusória e provoca Röstschreck imediato em vampiros próximos.',
+      },
+    ],
+  },
+  {
+    id: 'disciplinas_magicas_livre',
+    nome: 'Disciplinas / Artes Mágicas (Livre)',
+    nomeIngles: 'Sorcery / Thaumaturgic Equivalents',
+    clasTipicos: ['Magos e Feiticeiros'],
+    descricaoGeral:
+      'Conforme o Capítulo Nove (pág. 264), o Narrador distribui o total de níveis do mago entre Disciplinas vampíricas equivalentes às suas artes (como Taumaturgia, Auspícios, Dominação, Presença ou Ofuscação).',
+    poderes: [
+      {
+        nomePoder: 'Distribuição Típica de Combate e Rituais',
+        nivel: 1,
+        paradaDados: 'Inteligência / Percepção + Ocultismo ou Força de Vontade',
+        dificuldade: 'Nível do poder + 3 (ou 6)',
+        custo: '1 Ponto de Sangue / Quintessência',
+        duracao: 'Conforme o efeito escolhido',
+        efeito:
+          'Use poderes como Linhas de Taumaturgia (Sedução das Chamas, Movimento da Mente), Auspícios, Dominação ou Ofuscação até completar a cota total do mago.',
+      },
+    ],
+  },
+  {
+    id: 'treinamento_marcial',
+    nome: 'Treinamento Marcial',
+    nomeIngles: 'Combat Discipline',
+    clasTipicos: ['Soldados', 'Guardas'],
+    descricaoGeral:
+      'Tática de infantaria e uso disciplinado de armas e escudo em combate coordenado.',
+    poderes: [
+      {
+        nomePoder: 'Postura de Escudo & Guarda',
+        nivel: 1,
+        paradaDados: 'Destreza + Armas Brancas ou Esquiva',
+        dificuldade: '6',
+        custo: 'Nenhum',
+        duracao: 'Turno',
+        efeito:
+          'Pode dividir ações entre ataque e defesa ou proteger um aliado adjacente redirecionando golpes contra o escudo.',
+      },
+      {
+        nomePoder: 'Ataque Coordenado',
+        nivel: 2,
+        paradaDados: 'Destreza + Armas Brancas (+1 em flanco)',
+        dificuldade: '6',
+        custo: 'Nenhum',
+        duracao: 'Turno',
+        efeito:
+          'Quando dois ou mais guardas cercam o mesmo oponente, recebem bônus tático de flanqueamento e dificultam a esquiva.',
+      },
+    ],
+  },
+  {
+    id: 'faro_matilha',
+    nome: 'Faro & Matilha',
+    nomeIngles: 'Keen Scent & Pack Tactics',
+    clasTipicos: ['Lobos', 'Feras'],
+    descricaoGeral:
+      'Instinto predador de caça olfativa e ataque coordenado em bando.',
+    poderes: [
+      {
+        nomePoder: 'Faro Aguçado',
+        nivel: 1,
+        paradaDados: 'Percepção + Prontidão',
+        dificuldade: '4 (-2 em testes olfativos)',
+        custo: 'Nenhum',
+        duracao: 'Contínuo',
+        efeito:
+          'Detecta rastros de sangue, invasores escondidos e odores cadavéricos a dezenas de metros.',
+      },
+      {
+        nomePoder: 'Derrubar em Matilha',
+        nivel: 3,
+        paradaDados: 'Força + Briga (+1 dado por aliado flanqueando)',
+        dificuldade: '6',
+        custo: 'Nenhum',
+        duracao: 'Instantâneo',
+        efeito:
+          'Com 2+ sucessos líquidos na mordida, pode derrubar a presa ao chão, reduzindo a defesa do alvo no próximo turno.',
+      },
+    ],
+  },
+  {
+    id: 'forca_colossal',
+    nome: 'Força Colossal',
+    nomeIngles: 'Crushing Might',
+    clasTipicos: ['Urso Pardo'],
+    descricaoGeral:
+      'Peso e brutalidade física esmagadora capazes de partir ossos e escudos.',
+    poderes: [
+      {
+        nomePoder: 'Abraço Esmagador',
+        nivel: 4,
+        paradaDados: 'Força + Briga',
+        dificuldade: '6',
+        custo: 'Nenhum',
+        duracao: 'Por turno enquanto mantiver o agarrão',
+        efeito:
+          'Após imobilizar a vítima com Briga, inflige dano automático igual à Força nos turnos seguintes até o alvo escapar.',
+      },
+    ],
+  },
+];
+
+function normalizarNomePoder(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+export function buscarDetalhesPoderBestiario(nome: string): DisciplinaTestesInfo | null {
+  const alvo = normalizarNomePoder(nome);
+  const todas: DisciplinaTestesInfo[] = [
+    ...TESTES_DISCIPLINAS_1E,
+    ...OUTRAS_DISCIPLINAS_TESTES,
+    ...PODERES_EXTRAS_BESTIARIO,
+  ];
+  return (
+    todas.find((d) => {
+      const n = normalizarNomePoder(d.nome);
+      return n === alvo || n.startsWith(alvo) || alvo.startsWith(n);
+    }) || null
+  );
+}

@@ -1,6 +1,6 @@
 {
-    "version": "v1.33.0",
-    "versionCode": 1330,
-    "updatedAt": "2026-12-12T02:05:00.000Z",
-    "changelog": "feat: corrige fichas e vitalidades do Capítulo 9 pelas páginas do livro (Servidor Guerreiro 13 níveis, Sedutor 12 níveis, Demônios, Garou, Magos, Aparições e Fadas), deixa seletor + contínuo e simplifica modal tela cheia"
+    "version": "v1.34.0",
+    "versionCode": 1340,
+    "updatedAt": "2026-12-12T02:26:00.000Z",
+    "changelog": "feat: reorganiza ficha resumida do Bestiário em 6 linhas exatas, adiciona modal clicável de descrição e testes de disciplinas/poderes e aviso de confirmação ao declarar morto"
 }
