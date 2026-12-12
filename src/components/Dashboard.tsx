@@ -24,6 +24,7 @@ import { PainelJogadoresMestre } from './PainelJogadoresMestre';
 import { PainelElisio } from './PainelElisio';
 import { PainelTestes } from './PainelTestes';
 import { PainelLivros } from './PainelLivros';
+import { PainelBestiario } from './PainelBestiario';
 import { SmoothReveal } from './SmoothReveal';
 import { ModalConfigAtalhosPersonagem } from './ModalConfigAtalhosPersonagem';
 import { ModalGeradorNpc } from './ModalGeradorNpc';
@@ -56,7 +57,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     usuarioAtual.role === 'mestre' ? 'npcs' : 'meus'
   );
   const [abaMestre, setAbaMestre] = useState<'fichas' | 'auditoria' | 'jogadores'>('fichas');
-  const [abaPrincipal, setAbaPrincipal] = useState<'fichas' | 'elisio' | 'testes' | 'livros' | 'tabela_xp'>('fichas');
+  const [abaPrincipal, setAbaPrincipal] = useState<'fichas' | 'elisio' | 'testes' | 'livros' | 'tabela_xp' | 'bestiario'>('fichas');
   const [sincronizando, setSincronizando] = useState(false);
   const [personagens, setPersonagens] = useState<Personagem[]>(() =>
     storageService.getPersonagensDoUsuario(usuarioAtual)
@@ -339,6 +340,33 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <span>Livros</span>
           </button>
 
+          {usuarioAtual.role === 'mestre' && (
+            <button
+              type="button"
+              onClick={() => setAbaPrincipal(abaPrincipal === 'bestiario' ? 'fichas' : 'bestiario')}
+              className={`px-4 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-md touch-manipulation border ${
+                abaPrincipal === 'bestiario'
+                  ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_15px_rgba(212,175,55,0.4)]'
+                  : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
+              }`}
+              title="Bestiário Exclusivo do Mestre (Desafios e Antagonistas da 1ª Edição)"
+            >
+              <Skull className={`w-4 h-4 ${abaPrincipal === 'bestiario' ? 'text-black' : 'text-[#ef4444]'}`} />
+              <span>Bestiário</span>
+              {(config.bestiarioAtivos?.length || 0) > 0 && (
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                    abaPrincipal === 'bestiario'
+                      ? 'bg-black/20 text-black font-bold'
+                      : 'bg-black/40 text-red-300 border border-red-700/60'
+                  }`}
+                >
+                  {config.bestiarioAtivos?.length}
+                </span>
+              )}
+            </button>
+          )}
+
           {usuarioAtual.role !== 'mestre' && (
             <button
               type="button"
@@ -385,6 +413,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
       ) : abaPrincipal === 'livros' ? (
         <PainelLivros
           usuarioAtual={usuarioAtual}
+          onVoltar={() => setAbaPrincipal('fichas')}
+        />
+      ) : abaPrincipal === 'bestiario' && usuarioAtual.role === 'mestre' ? (
+        <PainelBestiario
+          config={config}
+          onConfigChange={setConfig}
           onVoltar={() => setAbaPrincipal('fichas')}
         />
       ) : (

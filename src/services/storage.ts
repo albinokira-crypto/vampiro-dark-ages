@@ -10,6 +10,7 @@ import type {
   CatalogoArmaItem,
   CatalogoArmaduraItem,
   TabelaTeste,
+  InstanciaBestiarioAtiva,
 } from '../types';
 import { ATALHOS_CARD_PADRAO } from '../data/atalhosCard';
 import { calcularGeracaoEpoolSangue } from '../data/darkAges1e';
@@ -86,6 +87,7 @@ export const CONFIGURACAO_MESA_PADRAO: ConfiguracaoMesa = {
   catalogoLivro1eVersao: 2,
   tabelasTestes: TABELAS_TESTES_PADRAO_1E,
   personagensSessaoIds: [],
+  bestiarioAtivos: [],
 };
 
 export const NIVEIS_VITALIDADE_PADRAO: NivelVitalidade[] = [
@@ -117,10 +119,12 @@ export function ajustarVitalidadeCorpoGrande(
 
   const escoriados = base.filter((v) => v.nome.toLowerCase().trim() === 'escoriado');
 
+  const temEscoriadoCorpoGrande = base.some((v) => v.id === '1_extra');
+
   if (temCorpoGrande) {
-    if (escoriados.length === 1) {
+    if (!temEscoriadoCorpoGrande && escoriados.length <= 1) {
       const idx = base.findIndex((v) => v.nome.toLowerCase().trim() === 'escoriado');
-      base.splice(idx + 1, 0, {
+      base.splice((idx >= 0 ? idx : 0) + 1, 0, {
         id: '1_extra',
         nome: 'Escoriado',
         penalidade: '0',
@@ -129,14 +133,8 @@ export function ajustarVitalidadeCorpoGrande(
       return base;
     }
   } else {
-    if (escoriados.length > 1) {
-      const extraIdx = base.findIndex(
-        (v, i) => v.nome.toLowerCase().trim() === 'escoriado' && (v.id === '1_extra' || i > 0)
-      );
-      if (extraIdx !== -1) {
-        base.splice(extraIdx, 1);
-        return base;
-      }
+    if (temEscoriadoCorpoGrande) {
+      return base.filter((v) => v.id !== '1_extra');
     }
   }
 
@@ -474,6 +472,16 @@ export function normalizarPersonagem(p: Personagem): Personagem {
     delete copia.morteFinalDiablerie;
   }
 
+  // Garantir integridade das Observações da Crônica
+  if (Array.isArray(copia.observacoes)) {
+    copia.observacoes = copia.observacoes
+      .filter((obs) => obs && typeof obs.texto === 'string')
+      .map((obs, idx) => ({
+        ...obs,
+        numero: typeof obs.numero === 'number' && obs.numero > 0 ? obs.numero : idx + 1,
+      }));
+  }
+
   return copia;
 }
 
@@ -529,6 +537,9 @@ export const storageService = {
       if (!Array.isArray(parsed.tabelasTestes) || parsed.tabelasTestes.length === 0) {
         parsed.tabelasTestes = TABELAS_TESTES_PADRAO_1E;
       }
+      if (!Array.isArray(parsed.bestiarioAtivos)) {
+        parsed.bestiarioAtivos = [];
+      }
       return { ...CONFIGURACAO_MESA_PADRAO, ...parsed };
     } catch {
       return CONFIGURACAO_MESA_PADRAO;
@@ -572,6 +583,9 @@ export const storageService = {
           }
           if (!Array.isArray(mesclado.tabelasTestes) || mesclado.tabelasTestes.length === 0) {
             mesclado.tabelasTestes = TABELAS_TESTES_PADRAO_1E;
+          }
+          if (!Array.isArray(mesclado.bestiarioAtivos)) {
+            mesclado.bestiarioAtivos = [];
           }
           if (precisaSincronizarMigracao) {
             this.salvarConfiguracaoMesa(mesclado).catch(() => {});
@@ -625,6 +639,20 @@ export const storageService = {
     const config = this.getConfiguracaoMesa();
     config.elisio = dados;
     await this.salvarConfiguracaoMesa(config);
+  },
+
+  getBestiarioAtivos(): InstanciaBestiarioAtiva[] {
+    const config = this.getConfiguracaoMesa();
+    return Array.isArray(config.bestiarioAtivos) ? config.bestiarioAtivos : [];
+  },
+
+  async salvarBestiarioAtivos(ativos: InstanciaBestiarioAtiva[]): Promise<void> {
+    const config = this.getConfiguracaoMesa();
+    const atualizado: ConfiguracaoMesa = {
+      ...config,
+      bestiarioAtivos: ativos,
+    };
+    await this.salvarConfiguracaoMesa(atualizado);
   },
 
   getCatalogoArmas(): CatalogoArmaItem[] {

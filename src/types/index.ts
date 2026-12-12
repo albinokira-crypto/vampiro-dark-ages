@@ -111,6 +111,79 @@ export interface ConfiguracaoMesa {
   catalogoLivro1eVersao?: number;
   tabelasTestes?: TabelaTeste[];
   personagensSessaoIds?: string[];
+  bestiarioAtivos?: InstanciaBestiarioAtiva[];
+}
+
+export type CategoriaBestiario =
+  | 'servidores'
+  | 'carnicais'
+  | 'inquisicao'
+  | 'demonios'
+  | 'sobrenaturais'
+  | 'cainitas'
+  | 'feras';
+
+export interface PoderBestiarioItem {
+  nome: string;
+  nivel: number;
+  tipo?: 'disciplina' | 'dom' | 'poder_infernal' | 'fe_verdadeira' | 'magia' | 'natural';
+  resumo?: string;
+}
+
+export interface AtaqueBestiarioItem {
+  nome: string;
+  paradaDados: number;
+  dificuldade: number;
+  dano: string;
+  tipoDano: 'Contusão' | 'Letal' | 'Agravado';
+  observacao?: string;
+}
+
+export interface CriaturaBestiarioModelo {
+  id: string;
+  nome: string;
+  categoria: CategoriaBestiario;
+  subtitulo: string;
+  nivelAmeaca: 'Baixo' | 'Moderado' | 'Alto' | 'Mortal' | 'Lendário';
+  descricao: string;
+  atributosResumo: string;
+  iniciativaDados: number;
+  iniciativaBonus?: number;
+  iniciativaDetalhe: string;
+  esquivaDados: number;
+  absorcaoDados: number;
+  absorcaoDetalhe: string;
+  armadura?: string;
+  regraSobrevivencia: string;
+  disciplinasOuPoderes: PoderBestiarioItem[];
+  ataques: AtaqueBestiarioItem[];
+  forcaDeVontadeMax: number;
+  recursoNome?: string;
+  recursoMax?: number;
+  vitalidadePadrao: Omit<NivelVitalidade, 'dano'>[];
+}
+
+export interface InstanciaBestiarioAtiva {
+  id: string;
+  modeloId: string;
+  nome: string;
+  categoria: CategoriaBestiario;
+  subtitulo: string;
+  nivelAmeaca: CriaturaBestiarioModelo['nivelAmeaca'];
+  vitalidade: NivelVitalidade[];
+  forcaDeVontadeAtual: number;
+  recursoAtual?: number;
+  notasCombate?: string;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export interface ObservacaoCronica {
+  id: string;
+  numero: number;
+  texto: string;
+  criadoEm: string;
+  atualizadoEm?: string;
 }
 
 export interface ModeloQualidadeDefeito {
@@ -417,6 +490,7 @@ export interface Personagem {
     objetivos: string;
     notas: string;
   };
+  observacoes?: ObservacaoCronica[];
 }
 
 export interface LogAlteracao {

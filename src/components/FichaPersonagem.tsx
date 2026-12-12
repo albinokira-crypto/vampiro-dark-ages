@@ -12,6 +12,7 @@ import type {
   CategoriaHabilidade,
   QualidadeDefeitoItem,
   HabilidadeSecundariaItem,
+  ObservacaoCronica,
 } from '../types';
 import { Bolinhas } from './Bolinhas';
 import { QuadradosStatus } from './QuadradosStatus';
@@ -100,8 +101,11 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
   const [ficha, setFicha] = useState<Personagem>(() => normalizarPersonagem(personagem));
   const [configMesa, setConfigMesa] = useState(() => storageService.getConfiguracaoMesa());
   const [hasChanges, setHasChanges] = useState<boolean>(false);
-  type AbaFicha = 'caracteristicas' | 'combate' | 'equipamentos' | 'magia' | 'biografia';
+  type AbaFicha = 'caracteristicas' | 'combate' | 'equipamentos' | 'magia' | 'biografia' | 'observacoes';
   const [abaAtiva, setAbaAtiva] = useState<AbaFicha>('caracteristicas');
+  const [novaObservacaoTexto, setNovaObservacaoTexto] = useState<string>('');
+  const [obsEditandoId, setObsEditandoId] = useState<string | null>(null);
+  const [obsEditandoTexto, setObsEditandoTexto] = useState<string>('');
   const [mensagemSalvo, setMensagemSalvo] = useState<boolean>(false);
   const [feedbackSincronizacao, setFeedbackSincronizacao] = useState<string | null>(null);
 
@@ -2078,6 +2082,81 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
     }));
   };
 
+  // Observações da Crônica (Cards numerados, editáveis e com persistência imediata)
+  const handleSalvarNovaObservacao = () => {
+    if (!podeEditar) return;
+    const textoLimpo = novaObservacaoTexto.trim();
+    if (!textoLimpo) return;
+
+    const atuais = Array.isArray(ficha.observacoes) ? ficha.observacoes : [];
+    const agora = new Date().toISOString();
+    const nova: ObservacaoCronica = {
+      id: 'obs_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
+      numero: atuais.length + 1,
+      texto: novaObservacaoTexto.replace(/\s+$/, ''),
+      criadoEm: agora,
+    };
+
+    const atualizada: Personagem = {
+      ...ficha,
+      observacoes: [...atuais, nova].map((item, idx) => ({ ...item, numero: idx + 1 })),
+      updatedAt: agora,
+    };
+    setFicha(atualizada);
+    onSalvar(atualizada);
+    setHasChanges(false);
+    setNovaObservacaoTexto('');
+  };
+
+  const handleIniciarEdicaoObservacao = (obs: ObservacaoCronica) => {
+    if (!podeEditar) return;
+    setObsEditandoId(obs.id);
+    setObsEditandoTexto(obs.texto);
+  };
+
+  const handleSalvarEdicaoObservacao = (id: string) => {
+    if (!podeEditar) return;
+    const textoEditado = obsEditandoTexto.replace(/\s+$/, '');
+    if (!textoEditado.trim()) return;
+
+    const atuais = Array.isArray(ficha.observacoes) ? ficha.observacoes : [];
+    const agora = new Date().toISOString();
+    const atualizada: Personagem = {
+      ...ficha,
+      observacoes: atuais.map((obs) =>
+        obs.id === id ? { ...obs, texto: textoEditado, atualizadoEm: agora } : obs
+      ),
+      updatedAt: agora,
+    };
+    setFicha(atualizada);
+    onSalvar(atualizada);
+    setHasChanges(false);
+    setObsEditandoId(null);
+    setObsEditandoTexto('');
+  };
+
+  const handleExcluirObservacao = (obs: ObservacaoCronica) => {
+    if (!podeEditar) return;
+    if (!confirm(`Deseja excluir a observação #${obs.numero}?`)) return;
+    const atuais = Array.isArray(ficha.observacoes) ? ficha.observacoes : [];
+    const filtradas = atuais
+      .filter((item) => item.id !== obs.id)
+      .map((item, idx) => ({ ...item, numero: idx + 1 }));
+
+    const atualizada: Personagem = {
+      ...ficha,
+      observacoes: filtradas,
+      updatedAt: new Date().toISOString(),
+    };
+    setFicha(atualizada);
+    onSalvar(atualizada);
+    setHasChanges(false);
+    if (obsEditandoId === obs.id) {
+      setObsEditandoId(null);
+      setObsEditandoTexto('');
+    }
+  };
+
 
   // Finalizar a criação do NPC e ativar o modo oficial de evolução por XP
   const handleFinalizarCriacaoNPC = () => {
@@ -2324,7 +2403,24 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               }`}
             >
               <Scroll className="w-3.5 h-3.5" />
-              <span>5. Biografia & História</span>
+              <span>5. Biografia</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAbaAtiva('observacoes')}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xs text-xs font-gothic tracking-wider font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                abaAtiva === 'observacoes'
+                  ? 'bg-[#8b0000] text-white shadow-[0_0_10px_rgba(239,68,68,0.4)]'
+                  : 'text-[#a89f91] hover:text-white hover:bg-[#251419]'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>6. Observações</span>
+              {(ficha.observacoes?.length || 0) > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/40 text-[#d4af37] border border-white/10">
+                  {ficha.observacoes?.length}
+                </span>
+              )}
             </button>
           </div>
 
@@ -4001,6 +4097,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                       updateFicha((prev) => ({ ...prev, vitalidade: niveisNovos }))
                     }
                     readonly={!podeEditar}
+                    permiteGerenciarNiveis={podeEditar}
                   />
                 </div>
               </div>
@@ -4819,7 +4916,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
           )}
 
           {/* ========================================================================= */}
-          {/* ABA 5: BIOGRAFIA, HISTÓRIA E LAÇOS DE SANGUE */}
+          {/* ABA 5: BIOGRAFIA E LAÇOS DE SANGUE */}
           {/* ========================================================================= */}
           {abaAtiva === 'biografia' && (
             <div className="space-y-8 animate-fadeIn">
@@ -5133,6 +5230,158 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                     readonly={!podeEditar}
                   />
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================================= */}
+          {/* ABA 6: OBSERVAÇÕES DA CRÔNICA (CARDS NUMERADOS, EDITÁVEIS E SEM ESTOURO) */}
+          {/* ========================================================================= */}
+          {abaAtiva === 'observacoes' && (
+            <div className="space-y-6 animate-fadeIn">
+              {/* Área para escrever nova observação */}
+              <div className="bg-[#140e11] p-5 rounded-sm border border-[#2d1217] space-y-4">
+                <div className="border-b border-[#3b181b] pb-2">
+                  <h3 className="text-md font-gothic font-bold text-[#d4af37] tracking-wider uppercase flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-[#ef4444]" />
+                    Observações da Crônica
+                  </h3>
+                  <p className="text-[11px] text-[#a89f91] mt-0.5">
+                    Registre pistas, nomes importantes, dívidas de sangue, pactos ou eventos de cada sessão.
+                  </p>
+                </div>
+
+                {podeEditar ? (
+                  <div className="space-y-3">
+                    <textarea
+                      value={novaObservacaoTexto}
+                      onChange={(e) => setNovaObservacaoTexto(e.target.value)}
+                      rows={4}
+                      placeholder="Escreva aqui sua observação sobre a crônica..."
+                      className="w-full min-w-0 bg-[#0d080a] border border-[#3b181b] focus:border-[#d4af37] rounded-xs p-3 text-xs sm:text-sm text-[#e8dfd5] placeholder-[#706456] focus:outline-none leading-relaxed font-serif resize-y"
+                    />
+                    <div className="flex items-center justify-end">
+                      <button
+                        type="button"
+                        onClick={handleSalvarNovaObservacao}
+                        disabled={!novaObservacaoTexto.trim()}
+                        className="px-4 py-2 bg-[#8b0000] hover:bg-[#a30d12] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-gothic font-bold uppercase tracking-wider rounded-xs flex items-center gap-1.5 cursor-pointer shadow-[0_0_12px_rgba(139,0,0,0.45)] transition-all"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>Salvar Observação</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#8e8273] italic">
+                    Apenas o dono da ficha ou o Mestre pode adicionar observações neste personagem.
+                  </p>
+                )}
+              </div>
+
+              {/* Lista de Cards Numerados */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37]">
+                    Registros Salvos ({ficha.observacoes?.length || 0})
+                  </h4>
+                </div>
+
+                {!ficha.observacoes || ficha.observacoes.length === 0 ? (
+                  <div className="bg-[#140e11] border border-dashed border-[#3b181b] rounded-sm p-8 text-center">
+                    <p className="text-xs text-[#8e8273] italic font-serif">
+                      Nenhuma observação salva ainda. Escreva acima e clique em &ldquo;Salvar Observação&rdquo;.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {ficha.observacoes.map((obs, idx) => {
+                      const emEdicao = obsEditandoId === obs.id;
+                      const numeroExibido = obs.numero || idx + 1;
+                      return (
+                        <div
+                          key={obs.id}
+                          className="w-full max-w-full min-w-0 overflow-hidden bg-[#160d11] border border-[#3b181b] rounded-sm p-4 shadow-md space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap border-b border-[#2a151a] pb-2">
+                            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                              <span className="px-2 py-0.5 rounded-xs bg-[#2c1216] border border-[#722f37] text-xs font-mono font-bold text-[#d4af37] shrink-0">
+                                #{numeroExibido}
+                              </span>
+                              <span className="text-[10px] text-[#8e8273] font-mono">
+                                {new Date(obs.criadoEm).toLocaleDateString('pt-BR')} às{' '}
+                                {new Date(obs.criadoEm).toLocaleTimeString('pt-BR', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                                {obs.atualizadoEm ? ' (editada)' : ''}
+                              </span>
+                            </div>
+
+                            {podeEditar && !emEdicao && (
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleIniciarEdicaoObservacao(obs)}
+                                  title="Editar observação"
+                                  className="px-2 py-1 rounded-xs bg-[#1e1217] hover:bg-[#2f1a22] border border-[#3b181b] text-[11px] text-[#d4af37] hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                  <span>Editar</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleExcluirObservacao(obs)}
+                                  title="Excluir observação"
+                                  className="px-2 py-1 rounded-xs bg-[#1e1217] hover:bg-red-950 border border-[#3b181b] hover:border-red-700 text-[11px] text-[#a89f91] hover:text-red-300 flex items-center gap-1 cursor-pointer transition-colors"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                  <span>Excluir</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {emEdicao ? (
+                            <div className="space-y-2.5">
+                              <textarea
+                                value={obsEditandoTexto}
+                                onChange={(e) => setObsEditandoTexto(e.target.value)}
+                                rows={4}
+                                className="w-full min-w-0 bg-[#0d080a] border border-[#d4af37]/70 rounded-xs p-3 text-xs sm:text-sm text-[#e8dfd5] focus:outline-none leading-relaxed font-serif resize-y"
+                              />
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setObsEditandoId(null);
+                                    setObsEditandoTexto('');
+                                  }}
+                                  className="px-3 py-1.5 bg-[#1b1216] hover:bg-[#2a171f] border border-[#3b181b] text-xs text-[#a89f91] hover:text-white rounded-xs cursor-pointer"
+                                >
+                                  Cancelar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSalvarEdicaoObservacao(obs.id)}
+                                  disabled={!obsEditandoTexto.trim()}
+                                  className="px-3.5 py-1.5 bg-[#8b0000] hover:bg-[#a30d12] disabled:opacity-45 text-white text-xs font-gothic font-bold uppercase tracking-wider rounded-xs flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                  <span>Salvar Edição</span>
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-xs sm:text-sm text-[#e8dfd5] font-serif leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-w-full">
+                              {obs.texto}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           )}

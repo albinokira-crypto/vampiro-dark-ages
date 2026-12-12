@@ -1,6 +1,6 @@
 {
-    "version": "v1.31.0",
-    "versionCode": 1310,
-    "updatedAt": "2026-12-08T02:10:00.000Z",
-    "changelog": "feat: adiciona borda negra na foto para cainitas com alma manchada por Diablerie e qualidade Diablerie Oculta (3 pts)"
+    "version": "v1.32.0",
+    "versionCode": 1320,
+    "updatedAt": "2026-12-12T01:40:00.000Z",
+    "changelog": "feat: adiciona aba Observações com cards numerados, renomeia Biografia, botão + nos níveis de vitalidade e Bestiário exclusivo do Mestre em tela cheia"
 }

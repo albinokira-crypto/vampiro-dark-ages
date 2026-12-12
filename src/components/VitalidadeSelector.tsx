@@ -1,17 +1,52 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Plus, Trash2, X } from 'lucide-react';
 import type { NivelVitalidade, TipoDanoVitalidade } from '../types';
 
 interface VitalidadeSelectorProps {
   niveis: NivelVitalidade[];
   onChange?: (novosNiveis: NivelVitalidade[]) => void;
   readonly?: boolean;
+  permiteGerenciarNiveis?: boolean;
+  permiteRemoverQualquerNivel?: boolean;
+}
+
+const OPCOES_NIVEIS_VITALIDADE: { nome: string; penalidade: string; ordem: number }[] = [
+  { nome: 'Escoriado', penalidade: '0', ordem: 0 },
+  { nome: 'Machucado', penalidade: '-1', ordem: 1 },
+  { nome: 'Ferido', penalidade: '-1', ordem: 2 },
+  { nome: 'Ferido Gravemente', penalidade: '-2', ordem: 3 },
+  { nome: 'Espancado', penalidade: '-2', ordem: 4 },
+  { nome: 'Aleijado', penalidade: '-5', ordem: 5 },
+  { nome: 'Incapacitado', penalidade: 'Incapaz', ordem: 6 },
+];
+
+function obterOrdemNivel(nivel: NivelVitalidade): number {
+  const nomeNorm = (nivel.nome || '').toLowerCase().trim();
+  if (nomeNorm.includes('escoriado')) return 0;
+  if (nomeNorm.includes('machucado')) return 1;
+  if (nomeNorm === 'ferido' || nomeNorm.startsWith('ferido ')) {
+    if (nomeNorm.includes('gravemente')) return 3;
+    return 2;
+  }
+  if (nomeNorm.includes('espancado')) return 4;
+  if (nomeNorm.includes('aleijado')) return 5;
+  if (nomeNorm.includes('incapacitado')) return 6;
+  if (nivel.penalidade === '0') return 0;
+  if (nivel.penalidade === '-1') return 2;
+  if (nivel.penalidade === '-2') return 4;
+  if (nivel.penalidade === '-5') return 5;
+  return 6;
 }
 
 export const VitalidadeSelector: React.FC<VitalidadeSelectorProps> = ({
   niveis,
   onChange,
   readonly = false,
+  permiteGerenciarNiveis = false,
+  permiteRemoverQualquerNivel = false,
 }) => {
+  const [menuAdicionarAberto, setMenuAdicionarAberto] = useState(false);
+
   const proximoTipo = (atual: TipoDanoVitalidade): TipoDanoVitalidade => {
     switch (atual) {
       case 'nenhum':
@@ -36,6 +71,33 @@ export const VitalidadeSelector: React.FC<VitalidadeSelectorProps> = ({
       return n;
     });
     onChange(atualizados);
+  };
+
+  const handleAdicionarNivel = (opcao: { nome: string; penalidade: string; ordem: number }) => {
+    if (readonly || !onChange) return;
+    const novoNivel: NivelVitalidade = {
+      id: `vit_extra_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      nome: opcao.nome,
+      penalidade: opcao.penalidade,
+      dano: 'nenhum',
+    };
+
+    const copia = [...niveis];
+    let indiceInsercao = copia.length;
+    for (let i = 0; i < copia.length; i++) {
+      if (obterOrdemNivel(copia[i]) > opcao.ordem) {
+        indiceInsercao = i;
+        break;
+      }
+    }
+    copia.splice(indiceInsercao, 0, novoNivel);
+    onChange(copia);
+    setMenuAdicionarAberto(false);
+  };
+
+  const handleRemoverNivel = (id: string) => {
+    if (readonly || !onChange || niveis.length <= 1) return;
+    onChange(niveis.filter((n) => n.id !== id));
   };
 
   const simboloDano = (dano: TipoDanoVitalidade) => {
@@ -70,49 +132,121 @@ export const VitalidadeSelector: React.FC<VitalidadeSelectorProps> = ({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between border-b border-[#3b181b] pb-1">
-        <span className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37]">
-          Nível de Vitalidade
-        </span>
-        <span className="text-[11px] font-mono text-red-400">
+      <div className="flex items-center justify-between border-b border-[#3b181b] pb-1 gap-2">
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37]">
+            Nível de Vitalidade
+          </span>
+          {permiteGerenciarNiveis && !readonly && onChange && (
+            <button
+              type="button"
+              onClick={() => setMenuAdicionarAberto((prev) => !prev)}
+              title="Adicionar mais um nível de vitalidade"
+              className={`w-5 h-5 rounded-xs border flex items-center justify-center transition-colors cursor-pointer ${
+                menuAdicionarAberto
+                  ? 'bg-[#8b0000] text-white border-[#ef4444]'
+                  : 'bg-[#241318] hover:bg-[#3b181b] text-[#d4af37] border-[#522228]'
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+        <span className="text-[11px] font-mono text-red-400 shrink-0">
           Penalidade Atual: <strong className="text-white text-xs">{penalidadeAtual}</strong>
         </span>
       </div>
 
-      <div className="space-y-1">
-        {niveis.map((n) => (
-          <div
-            key={n.id}
-            className="flex items-center justify-between py-0.5 px-2 rounded-xs hover:bg-white/5 transition-colors text-xs"
-          >
-            <div className="flex items-center gap-1.5">
-              <span className="text-[#ded6cb] font-medium">{n.nome}</span>
-              {n.id === '1_extra' && (
-                <span className="text-[9px] font-mono font-bold px-1 rounded bg-[#2a1318] text-[#d4af37] border border-[#4a2228]">
-                  Corpo Grande
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="w-14 text-right font-mono text-[11px] text-[#a89f91]">
-                {n.penalidade}
-              </span>
-              <button
-                type="button"
-                disabled={readonly}
-                onClick={() => handleAlternarDano(n.id)}
-                title={`Clique para alternar dano: ${n.dano} (Nenhum -> / Contusão -> X Letal -> ✱ Agravado)`}
-                className={`
-                  w-5 h-5 rounded-xs border text-xs font-black flex items-center justify-center transition-all
-                  ${corDano(n.dano)}
-                  ${readonly ? 'cursor-default' : 'cursor-pointer hover:scale-115 active:scale-95'}
-                `}
-              >
-                {simboloDano(n.dano)}
-              </button>
-            </div>
+      {menuAdicionarAberto && permiteGerenciarNiveis && !readonly && (
+        <div className="bg-[#180d12] border border-[#522228] rounded-xs p-2.5 space-y-2 animate-fadeIn">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-gothic font-bold uppercase tracking-wider text-[#d4af37]">
+              Qual nível de vitalidade adicionar?
+            </span>
+            <button
+              type="button"
+              onClick={() => setMenuAdicionarAberto(false)}
+              className="text-[#8e8273] hover:text-white cursor-pointer p-0.5"
+              title="Fechar seleção"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
-        ))}
+          <div className="flex flex-wrap gap-1.5">
+            {OPCOES_NIVEIS_VITALIDADE.map((op) => (
+              <button
+                key={op.nome}
+                type="button"
+                onClick={() => handleAdicionarNivel(op)}
+                className="px-2 py-1 text-[11px] rounded-xs bg-[#241318] hover:bg-[#8b0000] border border-[#4a2228] hover:border-[#ef4444] text-[#ded6cb] hover:text-white transition-colors cursor-pointer flex items-center gap-1"
+              >
+                <Plus className="w-3 h-3 text-[#d4af37]" />
+                <span>{op.nome}</span>
+                <span className="font-mono text-[10px] text-[#a89f91]">({op.penalidade})</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-1">
+        {niveis.map((n) => {
+          const podeRemoverEsteNivel =
+            permiteGerenciarNiveis &&
+            !readonly &&
+            onChange &&
+            niveis.length > 1 &&
+            (n.id.startsWith('vit_extra_') || permiteRemoverQualquerNivel);
+
+          return (
+            <div
+              key={n.id}
+              className="flex items-center justify-between py-0.5 px-2 rounded-xs hover:bg-white/5 transition-colors text-xs"
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-[#ded6cb] font-medium truncate">{n.nome}</span>
+                {n.id === '1_extra' && (
+                  <span className="text-[9px] font-mono font-bold px-1 rounded bg-[#2a1318] text-[#d4af37] border border-[#4a2228] shrink-0">
+                    Corpo Grande
+                  </span>
+                )}
+                {n.id.startsWith('vit_extra_') && (
+                  <span className="text-[9px] font-mono font-bold px-1 rounded bg-[#1b1526] text-purple-300 border border-purple-700/60 shrink-0">
+                    Extra
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="w-14 text-right font-mono text-[11px] text-[#a89f91]">
+                  {n.penalidade}
+                </span>
+                <button
+                  type="button"
+                  disabled={readonly}
+                  onClick={() => handleAlternarDano(n.id)}
+                  title={`Clique para alternar dano: ${n.dano} (Nenhum -> / Contusão -> X Letal -> ✱ Agravado)`}
+                  className={`
+                    w-5 h-5 rounded-xs border text-xs font-black flex items-center justify-center transition-all
+                    ${corDano(n.dano)}
+                    ${readonly ? 'cursor-default' : 'cursor-pointer hover:scale-115 active:scale-95'}
+                  `}
+                >
+                  {simboloDano(n.dano)}
+                </button>
+                {podeRemoverEsteNivel && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoverNivel(n.id)}
+                    title={`Remover nível ${n.nome}`}
+                    className="p-0.5 text-[#706456] hover:text-red-400 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       <div className="flex items-center justify-between text-[10px] text-muted pt-1 border-t border-white/5">
