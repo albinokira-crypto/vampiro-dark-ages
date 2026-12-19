@@ -467,6 +467,13 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
                     <h3 className="text-xl sm:text-2xl font-gothic font-black text-[#d4af37] uppercase tracking-wider">
                       {cenarioAtivo.nome}
                     </h3>
+                    <span
+                      className={`px-2 py-0.5 rounded-xs text-[10px] font-bold uppercase border ${
+                        STATUS_ESTRUTURA_INFO[cenarioAtivo.status || 'normal'].badgeClass
+                      }`}
+                    >
+                      {STATUS_ESTRUTURA_INFO[cenarioAtivo.status || 'normal'].label}
+                    </span>
                     {cenarioAtivo.epocaOuRegiao && (
                       <span className="px-2 py-0.5 rounded-xs bg-[#1e1116] border border-[#4a2228] text-[11px] font-mono text-[#e7dfd5]">
                         {cenarioAtivo.epocaOuRegiao}
@@ -1134,13 +1141,15 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
       {modalCenarioAberto && (
         <ModalCenarioCronica
           cenarioInicial={modalCenarioAberto.cenario}
+          cenariosExistentes={cenarios}
           onSalvar={handleSalvarCenario}
           onFechar={() => setModalCenarioAberto(null)}
         />
       )}
 
-      {modalEstruturaAberto && (
+      {modalEstruturaAberto && cenarioAtivo && (
         <ModalEstruturaCronica
+          cenario={cenarioAtivo}
           estruturaInicial={modalEstruturaAberto.estrutura}
           categoriaPreSelecionada={modalEstruturaAberto.categoriaInicial}
           onSalvar={handleSalvarEstrutura}
@@ -1150,9 +1159,9 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
 
       {modalNpcAberto && cenarioAtivo && (
         <ModalNpcCronica
+          cenario={cenarioAtivo}
           npcInicial={modalNpcAberto.npc}
           estruturaPadraoId={modalNpcAberto.estruturaPadraoId}
-          estruturas={cenarioAtivo.estruturas}
           personagensDisponiveis={personagens}
           onSalvar={handleSalvarNpc}
           onFechar={() => setModalNpcAberto(null)}

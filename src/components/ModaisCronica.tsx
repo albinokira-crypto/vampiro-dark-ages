@@ -5,6 +5,7 @@ import {
   Castle,
   Church,
   Crown,
+  Dices,
   HeartPulse,
   Home,
   Loader2,
@@ -25,6 +26,9 @@ import type {
   EstruturaCronica,
   NpcCronica,
   Personagem,
+  StatusEstruturaCronica,
+  StatusNpcCronica,
+  TipoNpcCronica,
 } from '../types';
 import {
   CATEGORIAS_ESTRUTURA_LISTA,
@@ -32,9 +36,13 @@ import {
   STATUS_ESTRUTURA_INFO,
   STATUS_NPC_CRONICA_INFO,
   TIPOS_NPC_CRONICA_INFO,
+  ajustarResumoCenarioPorStatus,
   criarCenarioCronicaBase,
   criarEstruturaCronicaBase,
   criarNpcCronicaBase,
+  gerarSugestaoCenarioCronica,
+  gerarSugestaoEstruturaCronica,
+  gerarSugestaoNpcCronica,
 } from '../data/cronica1E';
 import { comprimirImagem } from '../utils/imageCompressor';
 
@@ -64,23 +72,106 @@ export const IconeEstruturaCronica: React.FC<{
   return <Icone className={className} />;
 };
 
+function inferirTipoNpcPorCategoria(
+  categoria?: CategoriaEstruturaCronica
+): TipoNpcCronica {
+  switch (categoria) {
+    case 'elisio':
+      return 'cainita';
+    case 'igreja':
+      return 'clero';
+    case 'quartel':
+    case 'castelo':
+      return 'guarda';
+    case 'cemiterio':
+    case 'ermos':
+      return 'sobrenatural';
+    default:
+      return 'mortal';
+  }
+}
+
 interface ModalCenarioProps {
   cenarioInicial: CenarioCronica | null;
+  cenariosExistentes: CenarioCronica[];
   onSalvar: (cenario: CenarioCronica) => void;
   onFechar: () => void;
 }
 
-/** Modal de criação e edição de um Cenário da Crônica. */
+/** Modal de criação e edição de um Cenário da Crônica com sugestão automática. */
 export const ModalCenarioCronica: React.FC<ModalCenarioProps> = ({
   cenarioInicial,
+  cenariosExistentes,
   onSalvar,
   onFechar,
 }) => {
-  const [form, setForm] = useState<CenarioCronica>(() =>
-    cenarioInicial ? { ...cenarioInicial } : criarCenarioCronicaBase({ nome: '' })
+  const [variante, setVariante] = useState<number>(() =>
+    Math.floor(Math.random() * 6)
   );
+  const editadosRef = useRef<Set<string>>(
+    new Set(
+      cenarioInicial
+        ? ['nome', 'epocaOuRegiao', 'suseranoOuPrincipe', 'resumoSituacao', 'boatosAtuais', 'notasGerais']
+        : []
+    )
+  );
+
+  const [form, setForm] = useState<CenarioCronica>(() => {
+    if (cenarioInicial) {
+      return { status: 'normal', ...cenarioInicial };
+    }
+    const sug = gerarSugestaoCenarioCronica(cenariosExistentes, variante);
+    return criarCenarioCronicaBase({
+      nome: sug.nome,
+      epocaOuRegiao: sug.epocaOuRegiao,
+      suseranoOuPrincipe: sug.suseranoOuPrincipe,
+      status: sug.status,
+      resumoSituacao: sug.resumoSituacao,
+      boatosAtuais: sug.boatosAtuais,
+      notasGerais: sug.notasGerais,
+    });
+  });
+
   const [carregandoImg, setCarregandoImg] = useState(false);
   const inputImgRef = useRef<HTMLInputElement>(null);
+
+  const atualizarCampoManual = <K extends keyof CenarioCronica>(
+    campo: K,
+    valor: CenarioCronica[K]
+  ) => {
+    editadosRef.current.add(String(campo));
+    setForm((prev) => ({ ...prev, [campo]: valor }));
+  };
+
+  const handleSortearSugestao = () => {
+    const proxVariante = variante + 1;
+    setVariante(proxVariante);
+    editadosRef.current.clear();
+    const sug = gerarSugestaoCenarioCronica(cenariosExistentes, proxVariante);
+    setForm((prev) => ({
+      ...prev,
+      nome: sug.nome,
+      epocaOuRegiao: sug.epocaOuRegiao,
+      suseranoOuPrincipe: sug.suseranoOuPrincipe,
+      status: sug.status,
+      resumoSituacao: sug.resumoSituacao,
+      boatosAtuais: sug.boatosAtuais,
+      notasGerais: sug.notasGerais,
+    }));
+  };
+
+  const handleAlterarStatusCenario = (novoStatus: StatusEstruturaCronica) => {
+    setForm((prev) => {
+      const podeAtualizarResumo = !editadosRef.current.has('resumoSituacao');
+      return {
+        ...prev,
+        status: novoStatus,
+        resumoSituacao: podeAtualizarResumo
+          ? ajustarResumoCenarioPorStatus(novoStatus, prev.nome, prev.epocaOuRegiao)
+          : prev.resumoSituacao,
+      };
+    });
+  };
 
   const handleUploadMapa = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -107,6 +198,7 @@ export const ModalCenarioCronica: React.FC<ModalCenarioProps> = ({
       nome: form.nome.trim(),
       epocaOuRegiao: (form.epocaOuRegiao || '').trim(),
       suseranoOuPrincipe: (form.suseranoOuPrincipe || '').trim(),
+      status: form.status || 'normal',
       resumoSituacao: (form.resumoSituacao || '').trim(),
       boatosAtuais: (form.boatosAtuais || '').trim(),
       notasGerais: (form.notasGerais || '').trim(),
@@ -125,20 +217,31 @@ export const ModalCenarioCronica: React.FC<ModalCenarioProps> = ({
         onSubmit={handleSubmit}
         className="w-full max-w-2xl max-h-[92vh] bg-[#120b0f] border border-[#d4af37]/70 rounded-sm shadow-2xl flex flex-col overflow-hidden text-[#ded6cb]"
       >
-        <div className="bg-[#180e13] px-5 py-3.5 border-b border-[#3b181b] flex items-center justify-between gap-2">
+        <div className="bg-[#180e13] px-5 py-3.5 border-b border-[#3b181b] flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2">
             <MapPin className="w-5 h-5 text-[#d4af37]" />
             <h3 className="text-base font-gothic font-bold uppercase tracking-wider text-[#d4af37]">
               {cenarioInicial ? 'Editar Cenário da Crônica' : 'Novo Cenário da Crônica'}
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={onFechar}
-            className="text-[#8e8273] hover:text-white p-1 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSortearSugestao}
+              className="px-2.5 py-1 text-[11px] font-bold bg-[#241318] hover:bg-[#381b23] border border-[#522228] hover:border-[#d4af37] text-[#d4af37] hover:text-white rounded-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+              title="Sugerir outro nome e história de cenário"
+            >
+              <Dices className="w-3.5 h-3.5" />
+              <span>Nova Sugestão</span>
+            </button>
+            <button
+              type="button"
+              onClick={onFechar}
+              className="text-[#8e8273] hover:text-white p-1 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
@@ -149,9 +252,9 @@ export const ModalCenarioCronica: React.FC<ModalCenarioProps> = ({
             <input
               type="text"
               required
-              placeholder="Ex: Praga Noturna (1205), Feudo da Valáquia, Paris Medieval..."
+              placeholder="Ex: Praga das Cinzas, Feudo da Valáquia, Viena..."
               value={form.nome}
-              onChange={(e) => setForm({ ...form, nome: e.target.value })}
+              onChange={(e) => atualizarCampoManual('nome', e.target.value)}
               className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-2 text-xs text-white rounded-xs focus:outline-none"
             />
           </div>
@@ -165,7 +268,7 @@ export const ModalCenarioCronica: React.FC<ModalCenarioProps> = ({
                 type="text"
                 placeholder="Ex: Inverno de 1198 • Transilvânia"
                 value={form.epocaOuRegiao || ''}
-                onChange={(e) => setForm({ ...form, epocaOuRegiao: e.target.value })}
+                onChange={(e) => atualizarCampoManual('epocaOuRegiao', e.target.value)}
                 className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
               />
             </div>
@@ -178,7 +281,9 @@ export const ModalCenarioCronica: React.FC<ModalCenarioProps> = ({
                 type="text"
                 placeholder="Ex: Príncipe Vladislaus (Ventrue)"
                 value={form.suseranoOuPrincipe || ''}
-                onChange={(e) => setForm({ ...form, suseranoOuPrincipe: e.target.value })}
+                onChange={(e) =>
+                  atualizarCampoManual('suseranoOuPrincipe', e.target.value)
+                }
                 className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
               />
             </div>
@@ -186,13 +291,40 @@ export const ModalCenarioCronica: React.FC<ModalCenarioProps> = ({
 
           <div>
             <label className="block text-[10px] text-[#a89f91] mb-1 font-semibold uppercase">
-              Resumo e Clima do Cenário
+              Estado Geral do Cenário (influencia as estruturas criadas)
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {Object.entries(STATUS_ESTRUTURA_INFO).map(([chave, info]) => {
+                const ativo = (form.status || 'normal') === chave;
+                return (
+                  <button
+                    key={chave}
+                    type="button"
+                    onClick={() =>
+                      handleAlterarStatusCenario(chave as StatusEstruturaCronica)
+                    }
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-xs border cursor-pointer transition-all ${
+                      ativo
+                        ? info.badgeClass + ' ring-1 ring-[#d4af37]'
+                        : 'bg-[#181014] text-[#8e8273] border-[#3b181b] hover:text-white'
+                    }`}
+                  >
+                    {info.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[10px] text-[#a89f91] mb-1 font-semibold uppercase">
+              Breve História e Situação do Cenário
             </label>
             <textarea
               rows={3}
               placeholder="Descreva a atmosfera, facções disputando domínio, conflitos noturnos..."
               value={form.resumoSituacao || ''}
-              onChange={(e) => setForm({ ...form, resumoSituacao: e.target.value })}
+              onChange={(e) => atualizarCampoManual('resumoSituacao', e.target.value)}
               className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-2 text-xs text-white rounded-xs focus:outline-none"
             />
           </div>
@@ -206,7 +338,7 @@ export const ModalCenarioCronica: React.FC<ModalCenarioProps> = ({
                 rows={3}
                 placeholder="Rumores nas tavernas, desaparecimentos, caçadores na cidade..."
                 value={form.boatosAtuais || ''}
-                onChange={(e) => setForm({ ...form, boatosAtuais: e.target.value })}
+                onChange={(e) => atualizarCampoManual('boatosAtuais', e.target.value)}
                 className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-2 text-xs text-white rounded-xs focus:outline-none"
               />
             </div>
@@ -219,7 +351,7 @@ export const ModalCenarioCronica: React.FC<ModalCenarioProps> = ({
                 rows={3}
                 placeholder="Segredos da trama, planos dos anciões, traições..."
                 value={form.notasGerais || ''}
-                onChange={(e) => setForm({ ...form, notasGerais: e.target.value })}
+                onChange={(e) => atualizarCampoManual('notasGerais', e.target.value)}
                 className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-2 text-xs text-white rounded-xs focus:outline-none"
               />
             </div>
@@ -295,28 +427,112 @@ export const ModalCenarioCronica: React.FC<ModalCenarioProps> = ({
 };
 
 interface ModalEstruturaProps {
+  cenario: CenarioCronica;
   estruturaInicial: EstruturaCronica | null;
   categoriaPreSelecionada?: CategoriaEstruturaCronica;
   onSalvar: (estrutura: EstruturaCronica) => void;
   onFechar: () => void;
 }
 
-/** Modal de criação e edição de um Edifício ou Estrutura dentro do Cenário. */
+/** Modal de criação e edição de um Edifício / Estrutura com história coerente ao Cenário e ao Estado. */
 export const ModalEstruturaCronica: React.FC<ModalEstruturaProps> = ({
+  cenario,
   estruturaInicial,
   categoriaPreSelecionada,
   onSalvar,
   onFechar,
 }) => {
-  const [form, setForm] = useState<EstruturaCronica>(() =>
-    estruturaInicial
-      ? { ...estruturaInicial }
-      : criarEstruturaCronicaBase({ categoria: categoriaPreSelecionada || 'casa' })
+  const [variante, setVariante] = useState<number>(() =>
+    Math.floor(Math.random() * 4)
   );
+  const editadosRef = useRef<Set<string>>(
+    new Set(
+      estruturaInicial
+        ? ['nome', 'bairroOuRegiao', 'controlador', 'descricao', 'segredosMestre']
+        : []
+    )
+  );
+
+  const [form, setForm] = useState<EstruturaCronica>(() => {
+    if (estruturaInicial) {
+      return { ...estruturaInicial };
+    }
+    const catInicial = categoriaPreSelecionada || 'casa';
+    const statusInicial = cenario.status || 'normal';
+    const sug = gerarSugestaoEstruturaCronica(
+      catInicial,
+      statusInicial,
+      cenario,
+      variante
+    );
+    return criarEstruturaCronicaBase({
+      categoria: catInicial,
+      status: statusInicial,
+      nome: sug.nome,
+      bairroOuRegiao: sug.bairroOuRegiao,
+      controlador: sug.controlador,
+      descricao: sug.descricao,
+      segredosMestre: sug.segredosMestre,
+    });
+  });
+
   const [carregandoImg, setCarregandoImg] = useState(false);
   const inputImgRef = useRef<HTMLInputElement>(null);
 
   const infoCat = MAPA_CATEGORIAS_ESTRUTURA[form.categoria] || MAPA_CATEGORIAS_ESTRUTURA.outro;
+
+  const atualizarCampoManual = <K extends keyof EstruturaCronica>(
+    campo: K,
+    valor: EstruturaCronica[K]
+  ) => {
+    editadosRef.current.add(String(campo));
+    setForm((prev) => ({ ...prev, [campo]: valor }));
+  };
+
+  const aplicarSugestaoPorContexto = (
+    novaCat: CategoriaEstruturaCronica,
+    novoStatus: StatusEstruturaCronica,
+    novaVariante: number,
+    forcarTodos: boolean
+  ) => {
+    const sug = gerarSugestaoEstruturaCronica(
+      novaCat,
+      novoStatus,
+      cenario,
+      novaVariante
+    );
+    if (forcarTodos) {
+      editadosRef.current.clear();
+    }
+    setForm((prev) => ({
+      ...prev,
+      categoria: novaCat,
+      status: novoStatus,
+      nome: forcarTodos || !editadosRef.current.has('nome') ? sug.nome : prev.nome,
+      bairroOuRegiao:
+        forcarTodos || !editadosRef.current.has('bairroOuRegiao')
+          ? sug.bairroOuRegiao
+          : prev.bairroOuRegiao,
+      controlador:
+        forcarTodos || !editadosRef.current.has('controlador')
+          ? sug.controlador
+          : prev.controlador,
+      descricao:
+        forcarTodos || !editadosRef.current.has('descricao')
+          ? sug.descricao
+          : prev.descricao,
+      segredosMestre:
+        forcarTodos || !editadosRef.current.has('segredosMestre')
+          ? sug.segredosMestre
+          : prev.segredosMestre,
+    }));
+  };
+
+  const handleSortearSugestao = () => {
+    const prox = variante + 1;
+    setVariante(prox);
+    aplicarSugestaoPorContexto(form.categoria, form.status, prox, true);
+  };
 
   const handleUploadImagem = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -361,20 +577,37 @@ export const ModalEstruturaCronica: React.FC<ModalEstruturaProps> = ({
         onSubmit={handleSubmit}
         className="w-full max-w-2xl max-h-[92vh] bg-[#120b0f] border border-[#d4af37]/70 rounded-sm shadow-2xl flex flex-col overflow-hidden text-[#ded6cb]"
       >
-        <div className="bg-[#180e13] px-5 py-3.5 border-b border-[#3b181b] flex items-center justify-between gap-2">
+        <div className="bg-[#180e13] px-5 py-3.5 border-b border-[#3b181b] flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2">
             <IconeEstruturaCronica categoria={form.categoria} className="w-5 h-5 text-[#d4af37]" />
-            <h3 className="text-base font-gothic font-bold uppercase tracking-wider text-[#d4af37]">
-              {estruturaInicial ? 'Editar Edifício / Estrutura' : 'Novo Edifício / Estrutura'}
-            </h3>
+            <div>
+              <h3 className="text-base font-gothic font-bold uppercase tracking-wider text-[#d4af37]">
+                {estruturaInicial ? 'Editar Edifício / Estrutura' : 'Novo Edifício / Estrutura'}
+              </h3>
+              <p className="text-[10px] text-[#a89f91]">
+                Cenário: <strong className="text-white">{cenario.nome}</strong> •{' '}
+                {STATUS_ESTRUTURA_INFO[cenario.status || 'normal'].label}
+              </p>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={onFechar}
-            className="text-[#8e8273] hover:text-white p-1 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSortearSugestao}
+              className="px-2.5 py-1 text-[11px] font-bold bg-[#241318] hover:bg-[#381b23] border border-[#522228] hover:border-[#d4af37] text-[#d4af37] hover:text-white rounded-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+              title="Gerar outra sugestão coerente com o cenário e o estado"
+            >
+              <Dices className="w-3.5 h-3.5" />
+              <span>Nova Sugestão</span>
+            </button>
+            <button
+              type="button"
+              onClick={onFechar}
+              className="text-[#8e8273] hover:text-white p-1 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
@@ -388,7 +621,7 @@ export const ModalEstruturaCronica: React.FC<ModalEstruturaProps> = ({
                 required
                 placeholder={`Ex: ${infoCat.sugestaoNome}`}
                 value={form.nome}
-                onChange={(e) => setForm({ ...form, nome: e.target.value })}
+                onChange={(e) => atualizarCampoManual('nome', e.target.value)}
                 className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
               />
             </div>
@@ -400,10 +633,12 @@ export const ModalEstruturaCronica: React.FC<ModalEstruturaProps> = ({
               <select
                 value={form.categoria}
                 onChange={(e) =>
-                  setForm({
-                    ...form,
-                    categoria: e.target.value as CategoriaEstruturaCronica,
-                  })
+                  aplicarSugestaoPorContexto(
+                    e.target.value as CategoriaEstruturaCronica,
+                    form.status,
+                    variante,
+                    false
+                  )
                 }
                 className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-2.5 py-1.5 text-xs text-white rounded-xs focus:outline-none"
               >
@@ -424,7 +659,9 @@ export const ModalEstruturaCronica: React.FC<ModalEstruturaProps> = ({
                   type="text"
                   placeholder="Ex: Porto Fluvial, Moinho, Laboratório Alquímico..."
                   value={form.categoriaCustom || ''}
-                  onChange={(e) => setForm({ ...form, categoriaCustom: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, categoriaCustom: e.target.value })
+                  }
                   className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
                 />
               </div>
@@ -438,7 +675,9 @@ export const ModalEstruturaCronica: React.FC<ModalEstruturaProps> = ({
                 type="text"
                 placeholder="Ex: Bairro Baixo, Praça Central..."
                 value={form.bairroOuRegiao || ''}
-                onChange={(e) => setForm({ ...form, bairroOuRegiao: e.target.value })}
+                onChange={(e) =>
+                  atualizarCampoManual('bairroOuRegiao', e.target.value)
+                }
                 className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
               />
             </div>
@@ -451,14 +690,14 @@ export const ModalEstruturaCronica: React.FC<ModalEstruturaProps> = ({
                 type="text"
                 placeholder="Ex: Clã Toreador, Guilda dos Mercadores, Igreja..."
                 value={form.controlador || ''}
-                onChange={(e) => setForm({ ...form, controlador: e.target.value })}
+                onChange={(e) => atualizarCampoManual('controlador', e.target.value)}
                 className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
               />
             </div>
 
             <div className="sm:col-span-2">
               <label className="block text-[10px] text-[#a89f91] mb-1 font-semibold uppercase">
-                Estado Atual do Local
+                Estado Atual do Local (atualiza a sugestão de história)
               </label>
               <div className="flex flex-wrap gap-1.5">
                 {Object.entries(STATUS_ESTRUTURA_INFO).map(([chave, info]) => (
@@ -466,7 +705,12 @@ export const ModalEstruturaCronica: React.FC<ModalEstruturaProps> = ({
                     key={chave}
                     type="button"
                     onClick={() =>
-                      setForm({ ...form, status: chave as EstruturaCronica['status'] })
+                      aplicarSugestaoPorContexto(
+                        form.categoria,
+                        chave as StatusEstruturaCronica,
+                        variante,
+                        false
+                      )
                     }
                     className={`px-2.5 py-1 text-[11px] font-bold rounded-xs border cursor-pointer transition-all ${
                       form.status === chave
@@ -482,14 +726,32 @@ export const ModalEstruturaCronica: React.FC<ModalEstruturaProps> = ({
           </div>
 
           <div>
-            <label className="block text-[10px] text-[#a89f91] mb-1 font-semibold uppercase">
-              Descrição do Edifício / Ambiente
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-[10px] text-[#a89f91] font-semibold uppercase">
+                Breve História e Descrição do Edifício
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  const sug = gerarSugestaoEstruturaCronica(
+                    form.categoria,
+                    form.status,
+                    cenario,
+                    variante
+                  );
+                  editadosRef.current.delete('descricao');
+                  setForm((prev) => ({ ...prev, descricao: sug.descricao }));
+                }}
+                className="text-[10px] text-[#d4af37] hover:text-white cursor-pointer"
+              >
+                Atualizar história p/ estado atual
+              </button>
+            </div>
             <textarea
               rows={3}
               placeholder="Aparência externa, movimento de mortais, arquitetura, iluminação..."
               value={form.descricao || ''}
-              onChange={(e) => setForm({ ...form, descricao: e.target.value })}
+              onChange={(e) => atualizarCampoManual('descricao', e.target.value)}
               className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-2 text-xs text-white rounded-xs focus:outline-none"
             />
           </div>
@@ -502,7 +764,9 @@ export const ModalEstruturaCronica: React.FC<ModalEstruturaProps> = ({
               rows={3}
               placeholder="Passagens subterrâneas, armadilhas, guardas ocultos, Fé Verdadeira, pistas..."
               value={form.segredosMestre || ''}
-              onChange={(e) => setForm({ ...form, segredosMestre: e.target.value })}
+              onChange={(e) =>
+                atualizarCampoManual('segredosMestre', e.target.value)
+              }
               className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-2 text-xs text-white rounded-xs focus:outline-none"
             />
           </div>
@@ -576,33 +840,145 @@ export const ModalEstruturaCronica: React.FC<ModalEstruturaProps> = ({
 };
 
 interface ModalNpcProps {
+  cenario: CenarioCronica;
   npcInicial: NpcCronica | null;
   estruturaPadraoId?: string;
-  estruturas: EstruturaCronica[];
   personagensDisponiveis: Personagem[];
   onSalvar: (npc: NpcCronica) => void;
   onFechar: () => void;
 }
 
-/** Modal de criação e edição de um NPC dentro de um Cenário da Crônica. */
+/** Modal de criação e edição de um NPC dentro de um Cenário com sugestão automática. */
 export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
+  cenario,
   npcInicial,
   estruturaPadraoId,
-  estruturas,
   personagensDisponiveis,
   onSalvar,
   onFechar,
 }) => {
-  const [form, setForm] = useState<NpcCronica>(() =>
-    npcInicial
-      ? { ...npcInicial }
-      : criarNpcCronicaBase({ estruturaId: estruturaPadraoId || '' })
+  const [variante, setVariante] = useState<number>(() =>
+    Math.floor(Math.random() * 5)
   );
+  const editadosRef = useRef<Set<string>>(
+    new Set(
+      npcInicial
+        ? [
+            'nome',
+            'tituloOuFuncao',
+            'claOuAfiliacao',
+            'aparencia',
+            'personalidade',
+            'objetivoOuSegredo',
+            'anotacoesCombate',
+          ]
+        : []
+    )
+  );
+
+  const [form, setForm] = useState<NpcCronica>(() => {
+    if (npcInicial) {
+      return { ...npcInicial };
+    }
+    const estruturaAlvo = cenario.estruturas.find((e) => e.id === estruturaPadraoId) || null;
+    const tipoInicial = inferirTipoNpcPorCategoria(estruturaAlvo?.categoria);
+    const sug = gerarSugestaoNpcCronica(
+      tipoInicial,
+      'ativo',
+      cenario,
+      estruturaAlvo,
+      variante
+    );
+    return criarNpcCronicaBase({
+      estruturaId: estruturaPadraoId || '',
+      tipo: tipoInicial,
+      status: 'ativo',
+      nome: sug.nome,
+      tituloOuFuncao: sug.tituloOuFuncao,
+      claOuAfiliacao: sug.claOuAfiliacao,
+      aparencia: sug.aparencia,
+      personalidade: sug.personalidade,
+      objetivoOuSegredo: sug.objetivoOuSegredo,
+      anotacoesCombate: sug.anotacoesCombate,
+    });
+  });
+
   const [carregandoFoto, setCarregandoFoto] = useState(false);
   const inputFotoRef = useRef<HTMLInputElement>(null);
 
   const npcsFichas = personagensDisponiveis.filter((p) => p.tipo === 'npc');
   const jogadoresFichas = personagensDisponiveis.filter((p) => p.tipo !== 'npc');
+
+  const atualizarCampoManual = <K extends keyof NpcCronica>(
+    campo: K,
+    valor: NpcCronica[K]
+  ) => {
+    editadosRef.current.add(String(campo));
+    setForm((prev) => ({ ...prev, [campo]: valor }));
+  };
+
+  const aplicarSugestaoNpc = (
+    novoTipo: TipoNpcCronica,
+    novoStatus: StatusNpcCronica,
+    novaEstruturaId: string,
+    novaVariante: number,
+    forcarTodos: boolean
+  ) => {
+    const est = cenario.estruturas.find((e) => e.id === novaEstruturaId) || null;
+    const sug = gerarSugestaoNpcCronica(
+      novoTipo,
+      novoStatus,
+      cenario,
+      est,
+      novaVariante
+    );
+    if (forcarTodos) {
+      editadosRef.current.clear();
+    }
+    setForm((prev) => ({
+      ...prev,
+      tipo: novoTipo,
+      status: novoStatus,
+      estruturaId: novaEstruturaId,
+      nome: forcarTodos || !editadosRef.current.has('nome') ? sug.nome : prev.nome,
+      tituloOuFuncao:
+        forcarTodos || !editadosRef.current.has('tituloOuFuncao')
+          ? sug.tituloOuFuncao
+          : prev.tituloOuFuncao,
+      claOuAfiliacao:
+        forcarTodos || !editadosRef.current.has('claOuAfiliacao')
+          ? sug.claOuAfiliacao
+          : prev.claOuAfiliacao,
+      aparencia:
+        forcarTodos || !editadosRef.current.has('aparencia')
+          ? sug.aparencia
+          : prev.aparencia,
+      personalidade:
+        forcarTodos || !editadosRef.current.has('personalidade')
+          ? sug.personalidade
+          : prev.personalidade,
+      objetivoOuSegredo:
+        forcarTodos || !editadosRef.current.has('objetivoOuSegredo')
+          ? sug.objetivoOuSegredo
+          : prev.objetivoOuSegredo,
+      anotacoesCombate:
+        forcarTodos || !editadosRef.current.has('anotacoesCombate')
+          ? sug.anotacoesCombate
+          : prev.anotacoesCombate,
+    }));
+  };
+
+  const handleSortearSugestao = () => {
+    const prox = variante + 1;
+    setVariante(prox);
+    aplicarSugestaoNpc(
+      form.tipo,
+      form.status,
+      form.estruturaId || '',
+      prox,
+      true
+    );
+  };
 
   const handleUploadFoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -624,15 +1000,15 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
       setForm((prev) => ({ ...prev, personagemId: '' }));
       return;
     }
+    editadosRef.current.add('nome');
+    editadosRef.current.add('claOuAfiliacao');
     setForm((prev) => ({
       ...prev,
       personagemId,
-      nome: prev.nome.trim() ? prev.nome : encontrado.nome,
-      claOuAfiliacao:
-        (prev.claOuAfiliacao || '').trim() || encontrado.cla || prev.claOuAfiliacao,
-      tituloOuFuncao:
-        (prev.tituloOuFuncao || '').trim() || encontrado.conceito || prev.tituloOuFuncao,
-      tipo: encontrado.tipo === 'npc' && !prev.nome.trim() ? 'cainita' : prev.tipo,
+      nome: encontrado.nome || prev.nome,
+      claOuAfiliacao: encontrado.cla || prev.claOuAfiliacao,
+      tituloOuFuncao: encontrado.conceito || prev.tituloOuFuncao,
+      tipo: encontrado.tipo === 'npc' ? 'cainita' : prev.tipo,
       foto: prev.foto || encontrado.foto || '',
     }));
   };
@@ -667,24 +1043,39 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
         onSubmit={handleSubmit}
         className="w-full max-w-2xl max-h-[92vh] bg-[#120b0f] border border-[#d4af37]/70 rounded-sm shadow-2xl flex flex-col overflow-hidden text-[#ded6cb]"
       >
-        <div className="bg-[#180e13] px-5 py-3.5 border-b border-[#3b181b] flex items-center justify-between gap-2">
+        <div className="bg-[#180e13] px-5 py-3.5 border-b border-[#3b181b] flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-[#ef4444]" />
-            <h3 className="text-base font-gothic font-bold uppercase tracking-wider text-[#d4af37]">
-              {npcInicial ? 'Editar NPC do Cenário' : 'Novo NPC do Cenário'}
-            </h3>
+            <div>
+              <h3 className="text-base font-gothic font-bold uppercase tracking-wider text-[#d4af37]">
+                {npcInicial ? 'Editar NPC do Cenário' : 'Novo NPC do Cenário'}
+              </h3>
+              <p className="text-[10px] text-[#a89f91]">
+                Cenário: <strong className="text-white">{cenario.nome}</strong>
+              </p>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={onFechar}
-            className="text-[#8e8273] hover:text-white p-1 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSortearSugestao}
+              className="px-2.5 py-1 text-[11px] font-bold bg-[#241318] hover:bg-[#381b23] border border-[#522228] hover:border-[#d4af37] text-[#d4af37] hover:text-white rounded-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+              title="Sugerir outro NPC compatível com este cenário e local"
+            >
+              <Dices className="w-3.5 h-3.5" />
+              <span>Nova Sugestão</span>
+            </button>
+            <button
+              type="button"
+              onClick={onFechar}
+              className="text-[#8e8273] hover:text-white p-1 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {/* Vincular ficha completa opcional */}
           {personagensDisponiveis.length > 0 && (
             <div className="bg-[#180f14] border border-[#3b181b] rounded-xs p-3 space-y-1.5">
               <label className="block text-[10px] text-[#d4af37] font-semibold uppercase">
@@ -718,7 +1109,6 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
             </div>
           )}
 
-          {/* Foto + Campos principais */}
           <div className="flex flex-col sm:flex-row gap-4 items-start">
             <div className="flex flex-col items-center gap-1.5 shrink-0 self-center sm:self-start">
               <div className="w-20 h-20 rounded-sm bg-[#1b1015] border border-[#4a2228] overflow-hidden flex items-center justify-center">
@@ -776,7 +1166,7 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
                   required
                   placeholder="Ex: Irmão Anselmo, Greta da Taverna..."
                   value={form.nome}
-                  onChange={(e) => setForm({ ...form, nome: e.target.value })}
+                  onChange={(e) => atualizarCampoManual('nome', e.target.value)}
                   className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
                 />
               </div>
@@ -789,7 +1179,9 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
                   type="text"
                   placeholder="Ex: Taverneiro, Cirurgião-Barbeiro, Algoz..."
                   value={form.tituloOuFuncao || ''}
-                  onChange={(e) => setForm({ ...form, tituloOuFuncao: e.target.value })}
+                  onChange={(e) =>
+                    atualizarCampoManual('tituloOuFuncao', e.target.value)
+                  }
                   className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
                 />
               </div>
@@ -801,7 +1193,13 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
                 <select
                   value={form.tipo}
                   onChange={(e) =>
-                    setForm({ ...form, tipo: e.target.value as NpcCronica['tipo'] })
+                    aplicarSugestaoNpc(
+                      e.target.value as TipoNpcCronica,
+                      form.status,
+                      form.estruturaId || '',
+                      variante,
+                      false
+                    )
                   }
                   className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-2.5 py-1.5 text-xs text-white rounded-xs focus:outline-none"
                 >
@@ -821,7 +1219,9 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
                   type="text"
                   placeholder="Ex: Nosferatu, Ordem Teutônica, Camponês..."
                   value={form.claOuAfiliacao || ''}
-                  onChange={(e) => setForm({ ...form, claOuAfiliacao: e.target.value })}
+                  onChange={(e) =>
+                    atualizarCampoManual('claOuAfiliacao', e.target.value)
+                  }
                   className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
                 />
               </div>
@@ -832,11 +1232,19 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
                 </label>
                 <select
                   value={form.estruturaId || ''}
-                  onChange={(e) => setForm({ ...form, estruturaId: e.target.value })}
+                  onChange={(e) =>
+                    aplicarSugestaoNpc(
+                      form.tipo,
+                      form.status,
+                      e.target.value,
+                      variante,
+                      false
+                    )
+                  }
                   className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-2.5 py-1.5 text-xs text-white rounded-xs focus:outline-none"
                 >
                   <option value="">Sem local fixo (Itinerante no cenário)</option>
-                  {estruturas.map((est) => (
+                  {cenario.estruturas.map((est) => (
                     <option key={est.id} value={est.id}>
                       {est.nome} ({MAPA_CATEGORIAS_ESTRUTURA[est.categoria]?.label || 'Local'})
                     </option>
@@ -855,7 +1263,15 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
                 <button
                   key={k}
                   type="button"
-                  onClick={() => setForm({ ...form, status: k as NpcCronica['status'] })}
+                  onClick={() =>
+                    aplicarSugestaoNpc(
+                      form.tipo,
+                      k as StatusNpcCronica,
+                      form.estruturaId || '',
+                      variante,
+                      false
+                    )
+                  }
                   className={`px-2.5 py-1 text-[11px] font-bold rounded-xs border cursor-pointer transition-all ${
                     form.status === k
                       ? info.badgeClass + ' ring-1 ring-[#d4af37]'
@@ -877,7 +1293,7 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
                 rows={2}
                 placeholder="Cicatriz no rosto, hábito monástico, voz grave..."
                 value={form.aparencia || ''}
-                onChange={(e) => setForm({ ...form, aparencia: e.target.value })}
+                onChange={(e) => atualizarCampoManual('aparencia', e.target.value)}
                 className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
               />
             </div>
@@ -890,7 +1306,9 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
                 rows={2}
                 placeholder="Desconfiado, ambicioso, devoto, bajulador..."
                 value={form.personalidade || ''}
-                onChange={(e) => setForm({ ...form, personalidade: e.target.value })}
+                onChange={(e) =>
+                  atualizarCampoManual('personalidade', e.target.value)
+                }
                 className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
               />
             </div>
@@ -898,13 +1316,15 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
 
           <div>
             <label className="block text-[10px] text-[#a89f91] mb-1 font-semibold uppercase">
-              Objetivo, Segredo ou Gancho de Cena (Mestre)
+              Breve História, Objetivo ou Segredo (Mestre)
             </label>
             <textarea
               rows={2}
               placeholder="O que este NPC sabe, esconde ou deseja dos personagens..."
               value={form.objetivoOuSegredo || ''}
-              onChange={(e) => setForm({ ...form, objetivoOuSegredo: e.target.value })}
+              onChange={(e) =>
+                atualizarCampoManual('objetivoOuSegredo', e.target.value)
+              }
               className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
             />
           </div>
@@ -917,7 +1337,9 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
               type="text"
               placeholder="Ex: For 3, Briga 5d10, Espada 7d10, Absorção 4d10, FV 6"
               value={form.anotacoesCombate || ''}
-              onChange={(e) => setForm({ ...form, anotacoesCombate: e.target.value })}
+              onChange={(e) =>
+                atualizarCampoManual('anotacoesCombate', e.target.value)
+              }
               className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
             />
           </div>

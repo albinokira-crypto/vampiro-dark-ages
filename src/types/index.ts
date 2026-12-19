@@ -276,6 +276,7 @@ export interface CenarioCronica {
   nome: string;
   epocaOuRegiao?: string;
   suseranoOuPrincipe?: string;
+  status?: StatusEstruturaCronica;
   resumoSituacao?: string;
   boatosAtuais?: string;
   notasGerais?: string;
