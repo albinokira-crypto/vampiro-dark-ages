@@ -208,6 +208,89 @@ export interface ObservacaoCronica {
   atualizadoEm?: string;
 }
 
+export type CategoriaEstruturaCronica =
+  | 'elisio'
+  | 'taverna'
+  | 'igreja'
+  | 'hospital'
+  | 'castelo'
+  | 'casa'
+  | 'mercado'
+  | 'quartel'
+  | 'cemiterio'
+  | 'ermos'
+  | 'outro';
+
+export type StatusEstruturaCronica = 'normal' | 'vigiado' | 'em_crise' | 'fechado';
+
+export interface EstruturaCronica {
+  id: string;
+  nome: string;
+  categoria: CategoriaEstruturaCronica;
+  categoriaCustom?: string;
+  bairroOuRegiao?: string;
+  controlador?: string;
+  status: StatusEstruturaCronica;
+  descricao?: string;
+  segredosMestre?: string;
+  imagem?: string;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export type TipoNpcCronica =
+  | 'cainita'
+  | 'mortal'
+  | 'carnical'
+  | 'clero'
+  | 'guarda'
+  | 'sobrenatural';
+
+export type StatusNpcCronica =
+  | 'ativo'
+  | 'ferido'
+  | 'torpor'
+  | 'desaparecido'
+  | 'morto';
+
+export interface NpcCronica {
+  id: string;
+  nome: string;
+  tituloOuFuncao?: string;
+  tipo: TipoNpcCronica;
+  claOuAfiliacao?: string;
+  estruturaId?: string;
+  status: StatusNpcCronica;
+  aparencia?: string;
+  personalidade?: string;
+  objetivoOuSegredo?: string;
+  anotacoesCombate?: string;
+  foto?: string;
+  personagemId?: string;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export interface CenarioCronica {
+  id: string;
+  nome: string;
+  epocaOuRegiao?: string;
+  suseranoOuPrincipe?: string;
+  resumoSituacao?: string;
+  boatosAtuais?: string;
+  notasGerais?: string;
+  imagemMapa?: string;
+  estruturas: EstruturaCronica[];
+  npcs: NpcCronica[];
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export interface DadosCronicaMestre {
+  cenarioAtivoId?: string;
+  cenarios: CenarioCronica[];
+}
+
 export interface ModeloQualidadeDefeito {
   nome: string;
   tipo: 'qualidade' | 'defeito';

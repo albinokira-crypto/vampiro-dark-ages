@@ -16,6 +16,7 @@ import {
   BookOpen,
   Award,
   Users,
+  Compass,
 } from 'lucide-react';
 import { FotoPersonagem } from './FotoPersonagem';
 import { CaveiraOssosX } from './CaveiraOssosX';
@@ -25,6 +26,7 @@ import { PainelElisio } from './PainelElisio';
 import { PainelTestes } from './PainelTestes';
 import { PainelLivros } from './PainelLivros';
 import { PainelBestiario } from './PainelBestiario';
+import { PainelCronica } from './PainelCronica';
 import { SmoothReveal } from './SmoothReveal';
 import { ModalConfigAtalhosPersonagem } from './ModalConfigAtalhosPersonagem';
 import { ModalGeradorNpc } from './ModalGeradorNpc';
@@ -57,7 +59,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     usuarioAtual.role === 'mestre' ? 'npcs' : 'meus'
   );
   const [abaMestre, setAbaMestre] = useState<'fichas' | 'auditoria' | 'jogadores'>('fichas');
-  const [abaPrincipal, setAbaPrincipal] = useState<'fichas' | 'elisio' | 'testes' | 'livros' | 'tabela_xp' | 'bestiario'>('fichas');
+  const [abaPrincipal, setAbaPrincipal] = useState<'fichas' | 'elisio' | 'testes' | 'livros' | 'tabela_xp' | 'bestiario' | 'cronica'>('fichas');
   const [sincronizando, setSincronizando] = useState(false);
   const [personagens, setPersonagens] = useState<Personagem[]>(() =>
     storageService.getPersonagensDoUsuario(usuarioAtual)
@@ -357,6 +359,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </button>
 
           {usuarioAtual.role === 'mestre' && (
+            <>
             <button
               type="button"
               onClick={() => setAbaPrincipal(abaPrincipal === 'bestiario' ? 'fichas' : 'bestiario')}
@@ -381,6 +384,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </span>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setAbaPrincipal(abaPrincipal === 'cronica' ? 'fichas' : 'cronica')}
+              className={`px-4 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-md touch-manipulation border ${
+                abaPrincipal === 'cronica'
+                  ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_15px_rgba(212,175,55,0.4)]'
+                  : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
+              }`}
+              title="Crônica Exclusiva do Mestre (Cenários, Edifícios e NPCs)"
+            >
+              <Compass className={`w-4 h-4 ${abaPrincipal === 'cronica' ? 'text-black' : 'text-[#ef4444]'}`} />
+              <span>Crônica</span>
+            </button>
+            </>
           )}
 
           {usuarioAtual.role !== 'mestre' && (
@@ -436,6 +454,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
           config={config}
           onConfigChange={setConfig}
           onVoltar={() => setAbaPrincipal('fichas')}
+        />
+      ) : abaPrincipal === 'cronica' && usuarioAtual.role === 'mestre' ? (
+        <PainelCronica
+          usuarioAtual={usuarioAtual}
+          personagens={personagens}
+          onVoltar={() => setAbaPrincipal('fichas')}
+          onAbrirFicha={onAbrirFicha}
+          onNpcGeradoGlobal={(npc) => setPersonagens((prev) => [npc, ...prev])}
         />
       ) : (
         <>

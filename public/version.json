@@ -1,6 +1,6 @@
-﻿{
-    "version":  "v1.41.0",
-    "versionCode":  1410,
-    "updatedAt":  "2026-12-19T02:35:00.000Z",
-    "changelog":  "feat(atalhos+testes): cria atalho de dano (Força + Arma + Potência automática sem somar dados), corrige Auspícios 3 para Percepção + Empatia e libera edição de testes de disciplinas"
+{
+    "version":  "v1.42.0",
+    "versionCode":  1420,
+    "updatedAt":  "2026-12-19T02:55:00.000Z",
+    "changelog":  "feat(cronica): cria aba exclusiva do Mestre 'Crônica' para montar cenários nomeados, edifícios/estruturas medievais com segredos e mapas, e NPCs vinculados ou gerados por ficha"
 }

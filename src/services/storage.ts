@@ -12,6 +12,7 @@ import type {
   TabelaTeste,
   InstanciaBestiarioAtiva,
   OverrideTestePoderDisciplina,
+  DadosCronicaMestre,
 } from '../types';
 import { ATALHOS_CARD_PADRAO } from '../data/atalhosCard';
 import { calcularGeracaoEpoolSangue } from '../data/darkAges1e';
@@ -24,6 +25,7 @@ const STORAGE_KEY_USERS_LEGACY = 'vampiro_dark_ages_users_v1';
 const STORAGE_KEY_MESTRE_ID = 'vampiro_dark_ages_mestre_id_v1';
 const STORAGE_KEY_AUTH = 'vampiro_dark_ages_auth_v1';
 const STORAGE_KEY_CONFIG = 'vampiro_dark_ages_config_v1';
+const STORAGE_KEY_CRONICA = 'vampiro_dark_ages_cronica_v1';
 
 // Limpeza imediata do cache legado de múltiplos usuários/contas demo no navegador
 try {
@@ -727,6 +729,79 @@ export const storageService = {
     const config = this.getConfiguracaoMesa();
     config.overridesTestesDisciplinas = overrides;
     await this.salvarConfiguracaoMesa(config);
+  },
+
+  getDadosCronicaMestre(): DadosCronicaMestre {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_CRONICA);
+      if (!raw) return { cenarios: [] };
+      const parsed = JSON.parse(raw);
+      return {
+        cenarioAtivoId: parsed?.cenarioAtivoId,
+        cenarios: Array.isArray(parsed?.cenarios) ? parsed.cenarios : [],
+      };
+    } catch {
+      return { cenarios: [] };
+    }
+  },
+
+  async carregarCronicaRemota(usuarioAtual?: User | null): Promise<DadosCronicaMestre> {
+    if (!usuarioAtual || usuarioAtual.role !== 'mestre') {
+      return { cenarios: [] };
+    }
+    try {
+      const params = new URLSearchParams({
+        usuarioId: usuarioAtual.id,
+        role: usuarioAtual.role,
+        _t: Date.now().toString(),
+      });
+      const res = await fetch(`/api/cronica?${params.toString()}`, {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache',
+        },
+      });
+      if (res.ok) {
+        const dados = await res.json();
+        if (dados && Array.isArray(dados.cenarios)) {
+          const limpo: DadosCronicaMestre = {
+            cenarioAtivoId: dados.cenarioAtivoId,
+            cenarios: dados.cenarios,
+          };
+          localStorage.setItem(STORAGE_KEY_CRONICA, JSON.stringify(limpo));
+          return limpo;
+        }
+      }
+    } catch {
+      // Offline: usa cache local
+    }
+    return this.getDadosCronicaMestre();
+  },
+
+  async salvarCronicaMestre(
+    dados: DadosCronicaMestre,
+    usuarioAtual?: User | null
+  ): Promise<void> {
+    const limpo: DadosCronicaMestre = {
+      cenarioAtivoId: dados.cenarioAtivoId,
+      cenarios: Array.isArray(dados.cenarios) ? dados.cenarios : [],
+    };
+    localStorage.setItem(STORAGE_KEY_CRONICA, JSON.stringify(limpo));
+    if (!usuarioAtual || usuarioAtual.role !== 'mestre') return;
+    try {
+      await fetch('/api/cronica', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          usuarioId: usuarioAtual.id,
+          role: usuarioAtual.role,
+          dados: limpo,
+        }),
+      });
+    } catch {
+      // Offline: cache local já salvo
+    }
   },
 
   async salvarJogadoresSessao(personagensSessaoIds: string[]): Promise<ConfiguracaoMesa> {

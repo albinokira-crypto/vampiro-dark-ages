@@ -44,6 +44,14 @@ async function enriquecerHierarquiaElisio(db, cfg) {
   return cfg;
 }
 
+async function verificarMestreCronica(db, usuarioId, role) {
+  if (!usuarioId || role !== 'mestre') return false;
+  const mestreRow = await db.prepare(
+    "SELECT id FROM usuarios WHERE id = ? AND role = 'mestre'"
+  ).bind(usuarioId).first();
+  return Boolean(mestreRow);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -377,6 +385,37 @@ export default {
             await db.prepare(
               'INSERT INTO configuracao_mesa (id, dados, atualizadoEm) VALUES ("padrao", ?, datetime("now")) ON CONFLICT(id) DO UPDATE SET dados = excluded.dados, atualizadoEm = excluded.atualizadoEm'
             ).bind(dadosStr).run();
+            return jsonResponse({ success: true });
+          }
+        }
+
+        // 7B. CRÔNICA DO MESTRE (Cenários, Edifícios e NPCs — Sigilo Exclusivo Mestre)
+        if (url.pathname === '/api/cronica') {
+          if (request.method === 'GET') {
+            const usuarioId = url.searchParams.get('usuarioId');
+            const role = url.searchParams.get('role');
+            if (!(await verificarMestreCronica(db, usuarioId, role))) {
+              return jsonResponse({ erro: 'Acesso restrito ao Mestre.' }, 403);
+            }
+            const row = await db.prepare(
+              'SELECT dados FROM configuracao_mesa WHERE id = "cronica_mestre"'
+            ).first();
+            if (row && row.dados) {
+              return jsonResponse(JSON.parse(row.dados));
+            }
+            return jsonResponse({ cenarios: [] });
+          }
+
+          if (request.method === 'POST') {
+            const body = await request.json();
+            const { usuarioId, role, dados } = body || {};
+            if (!(await verificarMestreCronica(db, usuarioId, role))) {
+              return jsonResponse({ erro: 'Acesso restrito ao Mestre.' }, 403);
+            }
+            const payload = dados && typeof dados === 'object' ? dados : { cenarios: [] };
+            await db.prepare(
+              'INSERT INTO configuracao_mesa (id, dados, atualizadoEm) VALUES ("cronica_mestre", ?, datetime("now")) ON CONFLICT(id) DO UPDATE SET dados = excluded.dados, atualizadoEm = excluded.atualizadoEm'
+            ).bind(JSON.stringify(payload)).run();
             return jsonResponse({ success: true });
           }
         }
