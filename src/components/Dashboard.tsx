@@ -34,9 +34,9 @@ import { ModalJogadoresSessao } from './ModalJogadoresSessao';
 import {
   calcularDetalhesAtalho,
   ATALHOS_CARD_PADRAO,
-  MAPA_TRACOS,
   getIconeAtalho,
   podeExibirAtalho,
+  descreverFormulaAtalho,
 } from '../data/atalhosCard';
 import { temAlmaManchadaDiablerieVisivel } from '../data/diablerie';
 
@@ -836,11 +836,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           {atalhos.map((atalho) => {
                             const detalhes = calcularDetalhesAtalho(p, atalho);
                             const IconeComp = getIconeAtalho(atalho.icone);
-                            const formulaDesc = `${MAPA_TRACOS[atalho.traco1]?.label || atalho.traco1}${
-                              atalho.traco2 && atalho.traco2 !== 'nenhum'
-                                ? ` + ${MAPA_TRACOS[atalho.traco2]?.label || atalho.traco2}`
-                                : ''
-                            }${detalhes.rotuloModificador ? ` [${detalhes.rotuloModificador}]` : ''}`;
+                            const formulaDesc = descreverFormulaAtalho(atalho, detalhes);
 
                             return (
                               <div
@@ -866,20 +862,33 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                   />
                                   <span className="truncate">{atalho.nome}:</span>
                                 </span>
-                                <div className="flex items-center gap-1 shrink-0">
-                                  <span
-                                    className={`font-mono text-xs font-bold ${
-                                      detalhes.temOnus
-                                        ? 'text-amber-300'
-                                        : detalhes.temBonus
-                                        ? 'text-green-300'
-                                        : detalhes.tipoExibicao === 'total'
-                                        ? 'text-white'
-                                        : 'text-[#d4af37]'
-                                    }`}
-                                  >
-                                    {detalhes.textoExibicao}
-                                  </span>
+                                <div className="flex items-center gap-1 shrink-0 whitespace-nowrap">
+                                  {detalhes.isAtalhoDano ? (
+                                    <>
+                                      <span className="font-mono text-xs font-bold text-[#d4af37]">
+                                        {detalhes.dadosDanoTexto}
+                                      </span>
+                                      {detalhes.potenciaAuto && detalhes.potenciaAuto > 0 ? (
+                                        <span className="font-mono text-[10px] font-bold text-red-300 bg-red-950/60 border border-red-800/70 px-1 rounded-xs">
+                                          +{detalhes.potenciaAuto} aut.
+                                        </span>
+                                      ) : null}
+                                    </>
+                                  ) : (
+                                    <span
+                                      className={`font-mono text-xs font-bold ${
+                                        detalhes.temOnus
+                                          ? 'text-amber-300'
+                                          : detalhes.temBonus
+                                          ? 'text-green-300'
+                                          : detalhes.tipoExibicao === 'total'
+                                          ? 'text-white'
+                                          : 'text-[#d4af37]'
+                                      }`}
+                                    >
+                                      {detalhes.textoExibicao}
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             );

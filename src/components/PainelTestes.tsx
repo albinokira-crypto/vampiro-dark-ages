@@ -1,11 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import type { User, ConfiguracaoMesa, TabelaTeste } from '../types';
+import type {
+  User,
+  ConfiguracaoMesa,
+  TabelaTeste,
+  OverrideTestePoderDisciplina,
+} from '../types';
 import { storageService } from '../services/storage';
 import { TABELAS_TESTES_PADRAO_1E } from '../data/tabelasTestes1E';
-import { TESTES_DISCIPLINAS_1E } from '../data/testesDisciplinas1E';
+import {
+  TESTES_DISCIPLINAS_1E,
+  aplicarOverridesDisciplinas,
+  gerarChaveOverridePoder,
+} from '../data/testesDisciplinas1E';
 import { OUTRAS_DISCIPLINAS_TESTES } from '../data/outrasDisciplinas';
 import { META_DISCIPLINAS, calcularCustoMetaDisciplinaXP } from '../data/metaDisciplinas';
 import { SmoothReveal } from './SmoothReveal';
+import {
+  ModalEditarTestePoder,
+  type AlvoEdicaoPoderDisciplina,
+} from './ModalEditarTestePoder';
 import {
   ScrollText,
   Search,
@@ -90,6 +103,16 @@ export const PainelTestes: React.FC<PainelTestesProps> = ({
   // Modal de edição/criação (Exclusivo Mestre)
   const [tabelaEditando, setTabelaEditando] = useState<TabelaTeste | null>(null);
   const [isNovaTabela, setIsNovaTabela] = useState(false);
+  const [overridesLocal, setOverridesLocal] = useState<
+    Record<string, OverrideTestePoderDisciplina>
+  >(
+    () =>
+      config?.overridesTestesDisciplinas ||
+      storageService.getConfiguracaoMesa().overridesTestesDisciplinas ||
+      {}
+  );
+  const overridesPoderes = config?.overridesTestesDisciplinas ?? overridesLocal;
+  const [poderEditando, setPoderEditando] = useState<AlvoEdicaoPoderDisciplina | null>(null);
 
   useEffect(() => {
     if (Array.isArray(config?.tabelasTestes) && config.tabelasTestes.length > 0) {
@@ -108,6 +131,9 @@ export const PainelTestes: React.FC<PainelTestesProps> = ({
             const faltantes = TABELAS_TESTES_PADRAO_1E.filter((p) => !idsExistentes.has(p.id));
             setTabelas(faltantes.length > 0 ? [...remota.tabelasTestes, ...faltantes] : remota.tabelasTestes);
           }
+          if (remota.overridesTestesDisciplinas) {
+            setOverridesLocal(remota.overridesTestesDisciplinas);
+          }
           if (onConfigChange) onConfigChange(remota);
         }
       })
@@ -116,6 +142,54 @@ export const PainelTestes: React.FC<PainelTestesProps> = ({
       ativo = false;
     };
   }, []);
+
+  const persistirOverridesPoderes = async (
+    novos: Record<string, OverrideTestePoderDisciplina>,
+    msg: string
+  ) => {
+    setOverridesLocal(novos);
+    const configAtual = config || storageService.getConfiguracaoMesa();
+    if (onConfigChange) {
+      onConfigChange({ ...configAtual, overridesTestesDisciplinas: novos });
+    }
+    await storageService.salvarOverridesTestesDisciplinas(novos);
+    setMensagemSucesso(msg);
+    setTimeout(() => setMensagemSucesso(null), 3500);
+  };
+
+  const handleSalvarOverridePoder = async (dados: OverrideTestePoderDisciplina) => {
+    const chave = gerarChaveOverridePoder(
+      dados.disciplinaId,
+      dados.nivel,
+      dados.nomePoderOriginal
+    );
+    const novos = {
+      ...overridesPoderes,
+      [chave]: dados,
+    };
+    await persistirOverridesPoderes(
+      novos,
+      `✓ Teste de "${dados.nomePoder}" atualizado e sincronizado!`
+    );
+    setPoderEditando(null);
+  };
+
+  const handleRestaurarOverridePoder = async () => {
+    if (!poderEditando) return;
+    const baseNome = poderEditando.poder.nomePoderBase || poderEditando.poder.nomePoder;
+    const chave = gerarChaveOverridePoder(
+      poderEditando.disciplinaId,
+      poderEditando.poder.nivel,
+      baseNome
+    );
+    const novos = { ...overridesPoderes };
+    delete novos[chave];
+    await persistirOverridesPoderes(
+      novos,
+      `✓ Poder "${baseNome}" restaurado ao texto oficial.`
+    );
+    setPoderEditando(null);
+  };
 
   const persistirTabelas = async (novas: TabelaTeste[], msg: string) => {
     setTabelas(novas);
@@ -244,8 +318,10 @@ export const PainelTestes: React.FC<PainelTestesProps> = ({
     return tab.linhas.some((linha) => linha.some((cel) => cel.toLowerCase().includes(t)));
   });
 
-  const listaDisciplinasAtiva =
-    abaDisciplinasGrupo === 'originais' ? TESTES_DISCIPLINAS_1E : OUTRAS_DISCIPLINAS_TESTES;
+  const listaDisciplinasAtiva = aplicarOverridesDisciplinas(
+    abaDisciplinasGrupo === 'originais' ? TESTES_DISCIPLINAS_1E : OUTRAS_DISCIPLINAS_TESTES,
+    overridesPoderes
+  );
 
   const disciplinasFiltradas = listaDisciplinasAtiva.map((disc) => {
     const poderesDoTier = disc.poderes.filter((p) => {
@@ -799,9 +875,17 @@ export const PainelTestes: React.FC<PainelTestesProps> = ({
 
                   {/* Tabela de Poderes (Níveis 1 a 8 com variações) */}
                   <div className="divide-y divide-[#281318]">
-                    {disc.poderes.map((poder) => (
+                    {disc.poderes.map((poder) => {
+                      const chavePoder = gerarChaveOverridePoder(
+                        disc.id,
+                        poder.nivel,
+                        poder.nomePoderBase || poder.nomePoder
+                      );
+                      const foiEditado = Boolean(overridesPoderes[chavePoder]);
+
+                      return (
                       <div
-                        key={`${disc.id}_nv${poder.nivel}_${poder.nomePoder}`}
+                        key={`${disc.id}_nv${poder.nivel}_${poder.nomePoderBase || poder.nomePoder}`}
                         className="p-3.5 sm:p-4 hover:bg-[#180f14] transition-colors space-y-2.5"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -820,6 +904,11 @@ export const PainelTestes: React.FC<PainelTestesProps> = ({
                             <h4 className="font-gothic font-bold text-sm text-[#ded6cb] uppercase tracking-wide">
                               {poder.nomePoder}
                             </h4>
+                            {foiEditado && (
+                              <span className="px-1.5 py-0.5 rounded-xs bg-emerald-950/70 border border-emerald-700/70 text-emerald-300 text-[10px] font-mono">
+                                Editado
+                              </span>
+                            )}
                             {poder.variacao && (
                               <span className="px-2 py-0.5 rounded-xs bg-[#241318] border border-[#522228] text-rose-300 text-[10px] font-mono">
                                 ⚡ {poder.variacao}
@@ -860,6 +949,23 @@ export const PainelTestes: React.FC<PainelTestesProps> = ({
                             >
                               ⏳ {poder.duracao}
                             </span>
+                            {isMestre && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPoderEditando({
+                                    disciplinaId: disc.id,
+                                    disciplinaNome: disc.nome,
+                                    poder,
+                                  })
+                                }
+                                title="Editar teste ou descrição deste poder"
+                                className="px-2 py-0.5 rounded-xs bg-[#1f1318] hover:bg-[#341a22] border border-[#522228] hover:border-[#d4af37] text-[#d4af37] hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
+                              >
+                                <Pencil className="w-3 h-3" />
+                                <span>Editar</span>
+                              </button>
+                            )}
                           </div>
                         </div>
 
@@ -868,7 +974,8 @@ export const PainelTestes: React.FC<PainelTestesProps> = ({
                           {poder.efeito}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               ))}
@@ -1257,6 +1364,24 @@ export const PainelTestes: React.FC<PainelTestesProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {isMestre && poderEditando && (
+        <ModalEditarTestePoder
+          alvo={poderEditando}
+          temOverride={Boolean(
+            overridesPoderes[
+              gerarChaveOverridePoder(
+                poderEditando.disciplinaId,
+                poderEditando.poder.nivel,
+                poderEditando.poder.nomePoderBase || poderEditando.poder.nomePoder
+              )
+            ]
+          )}
+          onSalvar={handleSalvarOverridePoder}
+          onRestaurarPadrao={handleRestaurarOverridePoder}
+          onFechar={() => setPoderEditando(null)}
+        />
       )}
     </div>
   );

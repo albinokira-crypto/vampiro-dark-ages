@@ -1,5 +1,8 @@
+import type { OverrideTestePoderDisciplina } from '../types';
+
 export interface TesteDisciplinaPoder {
   nomePoder: string;
+  nomePoderBase?: string;
   nivel: number;
   paradaDados: string;
   dificuldade: string;
@@ -196,7 +199,7 @@ export const TESTES_DISCIPLINAS_1E: DisciplinaTestesInfo[] = [
       {
         nomePoder: 'O Toque do Espírito',
         nivel: 3,
-        paradaDados: 'Percepção + Ocultismo',
+        paradaDados: 'Percepção + Empatia',
         dificuldade: 'Variável (idade e resíduo psíquico)',
         custo: 'Nenhum',
         duracao: 'Cena inteira',
@@ -2001,3 +2004,44 @@ export const TESTES_DISCIPLINAS_1E: DisciplinaTestesInfo[] = [
     ],
   },
 ];
+
+export function gerarChaveOverridePoder(
+  disciplinaId: string,
+  nivel: number,
+  nomePoderOriginal: string
+): string {
+  const norm = (nomePoderOriginal || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+  return `${disciplinaId}::${nivel}::${norm}`;
+}
+
+export function aplicarOverridesDisciplinas(
+  lista: DisciplinaTestesInfo[],
+  overrides?: Record<string, OverrideTestePoderDisciplina>
+): DisciplinaTestesInfo[] {
+  if (!overrides || Object.keys(overrides).length === 0) return lista;
+  return lista.map((disc) => ({
+    ...disc,
+    poderes: disc.poderes.map((poder) => {
+      const baseNome = poder.nomePoderBase || poder.nomePoder;
+      const chave = gerarChaveOverridePoder(disc.id, poder.nivel, baseNome);
+      const ov = overrides[chave];
+      if (!ov) return poder;
+      return {
+        ...poder,
+        nomePoderBase: baseNome,
+        nomePoder: ov.nomePoder || poder.nomePoder,
+        paradaDados: ov.paradaDados || poder.paradaDados,
+        dificuldade: ov.dificuldade || poder.dificuldade,
+        custo: ov.custo ?? poder.custo,
+        duracao: ov.duracao || poder.duracao,
+        efeito: ov.efeito || poder.efeito,
+        variacao: ov.variacao !== undefined ? ov.variacao : poder.variacao,
+        livroFonte: ov.livroFonte !== undefined ? ov.livroFonte : poder.livroFonte,
+      };
+    }),
+  }));
+}

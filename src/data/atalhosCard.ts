@@ -1,8 +1,90 @@
 import React from 'react';
-import type { Personagem, AtalhoParadaDado } from '../types';
+import type { Personagem, AtalhoParadaDado, CatalogoArmaItem, Arma } from '../types';
 import { Swords, Zap, Flame, Shield, Footprints, Eye, Sparkles, Skull, Dices } from 'lucide-react';
-import { calcularStatusCombate } from './combate1E';
+import { ARMAS_CATALOGO_1E, calcularDanoArma, calcularStatusCombate } from './combate1E';
 import { aplicarTraçosEfetivosDiablerie } from './diablerie';
+
+export interface OpcaoArmaDanoAtalho {
+  id: string;
+  nome: string;
+  dano: string;
+  origem: 'ficha' | 'natural' | 'catalogo';
+}
+
+function normNome(txt: string): string {
+  return (txt || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+export function listarOpcoesDanoAtalho(
+  catalogoArmas?: CatalogoArmaItem[],
+  armasPersonagem?: Arma[]
+): OpcaoArmaDanoAtalho[] {
+  const resultado: OpcaoArmaDanoAtalho[] = [];
+  const nomesVistos = new Set<string>();
+
+  if (Array.isArray(armasPersonagem)) {
+    for (const arma of armasPersonagem) {
+      if (arma.categoria === 'escudo' || !arma.nome?.trim()) continue;
+      const chave = normNome(arma.nome);
+      if (nomesVistos.has(chave)) continue;
+      nomesVistos.add(chave);
+      resultado.push({
+        id: `ficha_${arma.id}`,
+        nome: arma.nome.trim(),
+        dano: arma.dano || 'Força',
+        origem: 'ficha',
+      });
+    }
+  }
+
+  const naturais: { nome: string; dano: string }[] = [
+    { nome: 'Garra', dano: 'Força + 2' },
+    { nome: 'Mordida', dano: 'Força + 1' },
+  ];
+  for (const nat of naturais) {
+    const chave = normNome(nat.nome);
+    if (!nomesVistos.has(chave)) {
+      nomesVistos.add(chave);
+      resultado.push({
+        id: `nat_${chave}`,
+        nome: nat.nome,
+        dano: nat.dano,
+        origem: 'natural',
+      });
+    }
+  }
+
+  const baseCatalogo =
+    Array.isArray(catalogoArmas) && catalogoArmas.length > 0 ? catalogoArmas : ARMAS_CATALOGO_1E;
+  const apenasArmas = baseCatalogo.filter(
+    (a) => a.categoria === 'branca' || a.categoria === 'distancia'
+  );
+  // Garante armas canônicas recém-adicionadas como Montante
+  for (const padrao of ARMAS_CATALOGO_1E) {
+    if (padrao.categoria !== 'branca' && padrao.categoria !== 'distancia') continue;
+    if (!apenasArmas.some((a) => normNome(a.nome) === normNome(padrao.nome))) {
+      apenasArmas.push(padrao);
+    }
+  }
+
+  for (const arma of apenasArmas) {
+    const chave = normNome(arma.nome);
+    if (nomesVistos.has(chave)) continue;
+    nomesVistos.add(chave);
+    resultado.push({
+      id: `cat_${chave}`,
+      nome: arma.nome,
+      dano: arma.dano,
+      origem: 'catalogo',
+    });
+  }
+
+  return resultado;
+}
 
 export interface InfoTraco {
   label: string;
@@ -146,11 +228,83 @@ export interface DetalhesAtalho {
   rotuloModificador?: string;
   tipoExibicao: 'total' | 'dados';
   textoExibicao: string;
+  isAtalhoDano?: boolean;
+  potenciaAuto?: number;
+  dadosDanoTexto?: string;
+  formulaDanoUsada?: string;
+}
+
+export function descreverFormulaAtalho(
+  atalho: AtalhoParadaDado,
+  detalhes?: DetalhesAtalho
+): string {
+  if (atalho.tipoAtalho === 'dano') {
+    const nomeArma = atalho.armaDanoNome || 'Arma';
+    const formula = detalhes?.formulaDanoUsada || atalho.armaDanoFormula || 'Força';
+    const auto =
+      detalhes?.potenciaAuto && detalhes.potenciaAuto > 0
+        ? ` + ${detalhes.potenciaAuto} aut. Potência`
+        : '';
+    return `${nomeArma} (${formula})${auto}`;
+  }
+  return `${MAPA_TRACOS[atalho.traco1]?.label || atalho.traco1}${
+    atalho.traco2 && atalho.traco2 !== 'nenhum'
+      ? ` + ${MAPA_TRACOS[atalho.traco2]?.label || atalho.traco2}`
+      : ''
+  }${detalhes?.rotuloModificador ? ` [${detalhes.rotuloModificador}]` : ''}`;
 }
 
 export function calcularDetalhesAtalho(pOriginal: Personagem, atalho: AtalhoParadaDado): DetalhesAtalho {
   const p = aplicarTraçosEfetivosDiablerie(pOriginal);
   const statusCombate = calcularStatusCombate(p);
+
+  if (atalho.tipoAtalho === 'dano') {
+    const alvoNorm = normNome(atalho.armaDanoNome || '');
+    const armaFicha = (p.armas || []).find((a) => normNome(a.nome) === alvoNorm);
+    const armaCat = ARMAS_CATALOGO_1E.find((a) => normNome(a.nome) === alvoNorm);
+    const formulaNatural =
+      alvoNorm === 'garra'
+        ? 'Força + 2'
+        : alvoNorm === 'mordida'
+        ? 'Força + 1'
+        : undefined;
+
+    const formulaUsada =
+      armaFicha?.dano ||
+      atalho.armaDanoFormula ||
+      formulaNatural ||
+      armaCat?.dano ||
+      'Força';
+
+    const calc = calcularDanoArma(
+      formulaUsada,
+      statusCombate.forcaBase,
+      statusCombate.potenciaNivel
+    );
+    const dadosStr = formulaUsada.includes('ou + 3')
+      ? `${calc.dadosTotais}/${calc.dadosTotais + 2}d10`
+      : `${calc.dadosTotais}d10`;
+    const potenciaAuto = calc.isBaseadoEmForca ? calc.sucessosAutomaticosPotencia : 0;
+    const textoExibicao =
+      potenciaAuto > 0 ? `${dadosStr} + ${potenciaAuto} aut.` : dadosStr;
+
+    return {
+      valorTotal: calc.dadosTotais,
+      valorBase: statusCombate.forcaBase,
+      bonus: calc.bonusForca,
+      onus: 0,
+      temOnus: false,
+      temBonus: potenciaAuto > 0,
+      rotuloModificador: potenciaAuto > 0 ? `+${potenciaAuto} aut. Potência` : undefined,
+      tipoExibicao: 'dados',
+      textoExibicao,
+      isAtalhoDano: true,
+      potenciaAuto,
+      dadosDanoTexto: dadosStr,
+      formulaDanoUsada: formulaUsada,
+    };
+  }
+
   const penalidadeArmadura = statusCombate.totalPenalidadeArmadura; // ex: -1, -2, ou 0
   const rapidezNivel = statusCombate.rapidezNivel;
   const saqueRapidoNivel = statusCombate.saqueRapidoNivel;
@@ -311,6 +465,7 @@ export function calcularValorAtalho(p: Personagem, atalho: AtalhoParadaDado): nu
  */
 export function podeExibirAtalho(pOriginal: Personagem, atalho: AtalhoParadaDado): boolean {
   if (!pOriginal || !atalho) return false;
+  if (atalho.tipoAtalho === 'dano') return true;
   const p = aplicarTraçosEfetivosDiablerie(pOriginal);
 
   const checarTraco = (traco: string | undefined): boolean => {

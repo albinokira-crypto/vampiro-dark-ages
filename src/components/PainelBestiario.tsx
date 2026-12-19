@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
@@ -18,6 +19,7 @@ import type {
   CriaturaBestiarioModelo,
   InstanciaBestiarioAtiva,
   NivelVitalidade,
+  OverrideTestePoderDisciplina,
   PoderBestiarioItem,
 } from '../types';
 import {
@@ -26,10 +28,15 @@ import {
   CATEGORIAS_BESTIARIO_INFO,
   listarNomesDisciplinasBestiario,
 } from '../data/bestiario1E';
+import { gerarChaveOverridePoder } from '../data/testesDisciplinas1E';
 import { ARMAS_CATALOGO_1E, calcularDanoArma } from '../data/combate1E';
 import { storageService } from '../services/storage';
 import { VitalidadeSelector } from './VitalidadeSelector';
 import { CaveiraOssosX } from './CaveiraOssosX';
+import {
+  ModalEditarTestePoder,
+  type AlvoEdicaoPoderDisciplina,
+} from './ModalEditarTestePoder';
 
 interface PainelBestiarioProps {
   config: ConfiguracaoMesa;
@@ -193,6 +200,7 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
   const [poderSelecionadoNome, setPoderSelecionadoNome] = useState<string | null>(null);
   const [instanciaParaConfirmarMorte, setInstanciaParaConfirmarMorte] =
     useState<InstanciaBestiarioAtiva | null>(null);
+  const [poderEditando, setPoderEditando] = useState<AlvoEdicaoPoderDisciplina | null>(null);
 
   const opcoesDisciplinas = useMemo(() => listarNomesDisciplinasBestiario(), []);
   const catalogoArmas = useMemo<CatalogoArmaItem[]>(() => {
@@ -375,8 +383,41 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
 
   const detalhePoderModal = useMemo(() => {
     if (!poderSelecionado) return null;
-    return buscarDetalhesPoderBestiario(poderSelecionado.nome);
-  }, [poderSelecionado]);
+    return buscarDetalhesPoderBestiario(
+      poderSelecionado.nome,
+      config.overridesTestesDisciplinas
+    );
+  }, [poderSelecionado, config.overridesTestesDisciplinas]);
+
+  const handleSalvarOverridePoderBestiario = async (
+    dados: OverrideTestePoderDisciplina
+  ) => {
+    const atuais = config.overridesTestesDisciplinas || {};
+    const chave = gerarChaveOverridePoder(
+      dados.disciplinaId,
+      dados.nivel,
+      dados.nomePoderOriginal
+    );
+    const novos = { ...atuais, [chave]: dados };
+    onConfigChange({ ...config, overridesTestesDisciplinas: novos });
+    await storageService.salvarOverridesTestesDisciplinas(novos);
+    setPoderEditando(null);
+  };
+
+  const handleRestaurarOverridePoderBestiario = async () => {
+    if (!poderEditando) return;
+    const baseNome = poderEditando.poder.nomePoderBase || poderEditando.poder.nomePoder;
+    const chave = gerarChaveOverridePoder(
+      poderEditando.disciplinaId,
+      poderEditando.poder.nivel,
+      baseNome
+    );
+    const novos = { ...(config.overridesTestesDisciplinas || {}) };
+    delete novos[chave];
+    onConfigChange({ ...config, overridesTestesDisciplinas: novos });
+    await storageService.salvarOverridesTestesDisciplinas(novos);
+    setPoderEditando(null);
+  };
 
   const handleAlterarNivelDisciplina = (nomeAlvo: string, delta: number) => {
     if (!instanciaAberta || !modeloAberto) return;
@@ -1234,11 +1275,28 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
                           <span className="text-xs sm:text-sm font-bold text-white">
                             Nível {item.nivel} — {item.nomePoder}
                           </span>
-                          {item.custo && item.custo !== 'Nenhum' && (
-                            <span className="px-2 py-0.5 rounded-xs bg-[#261217] border border-[#522228] text-[10px] font-mono text-red-300">
-                              Custo: {item.custo}
-                            </span>
-                          )}
+                          <div className="flex items-center gap-1.5">
+                            {item.custo && item.custo !== 'Nenhum' && (
+                              <span className="px-2 py-0.5 rounded-xs bg-[#261217] border border-[#522228] text-[10px] font-mono text-red-300">
+                                Custo: {item.custo}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPoderEditando({
+                                  disciplinaId: detalhePoderModal.id,
+                                  disciplinaNome: detalhePoderModal.nome,
+                                  poder: item,
+                                })
+                              }
+                              title="Editar teste ou descrição deste poder"
+                              className="px-2 py-0.5 rounded-xs bg-[#1f1318] hover:bg-[#341a22] border border-[#522228] hover:border-[#d4af37] text-[10px] font-mono text-[#d4af37] hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Editar</span>
+                            </button>
+                          </div>
                         </div>
 
                         <div className="flex flex-wrap gap-2 text-[11px] font-mono">
@@ -1331,6 +1389,24 @@ export const PainelBestiario: React.FC<PainelBestiarioProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {poderEditando && (
+        <ModalEditarTestePoder
+          alvo={poderEditando}
+          temOverride={Boolean(
+            (config.overridesTestesDisciplinas || {})[
+              gerarChaveOverridePoder(
+                poderEditando.disciplinaId,
+                poderEditando.poder.nivel,
+                poderEditando.poder.nomePoderBase || poderEditando.poder.nomePoder
+              )
+            ]
+          )}
+          onSalvar={handleSalvarOverridePoderBestiario}
+          onRestaurarPadrao={handleRestaurarOverridePoderBestiario}
+          onFechar={() => setPoderEditando(null)}
+        />
       )}
     </div>
   );

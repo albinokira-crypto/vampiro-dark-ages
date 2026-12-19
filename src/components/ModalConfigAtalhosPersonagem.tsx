@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { Personagem, ConfiguracaoMesa, AtalhoParadaDado } from '../types';
 import {
   Settings,
@@ -14,6 +14,8 @@ import {
   ICONES_DISPONIVEIS,
   getIconeAtalho,
   calcularDetalhesAtalho,
+  listarOpcoesDanoAtalho,
+  descreverFormulaAtalho,
 } from '../data/atalhosCard';
 
 interface ModalConfigAtalhosPersonagemProps {
@@ -45,12 +47,38 @@ export const ModalConfigAtalhosPersonagem: React.FC<ModalConfigAtalhosPersonagem
     return [...padraoMesa];
   });
 
+  const opcoesDano = useMemo(
+    () => listarOpcoesDanoAtalho(configMesa.catalogoArmas, personagem.armas),
+    [configMesa.catalogoArmas, personagem.armas]
+  );
+
+  const [novoTipoAtalho, setNovoTipoAtalho] = useState<'teste' | 'dano'>('teste');
+  const [novoArmaId, setNovoArmaId] = useState<string>(() => opcoesDano[0]?.id || 'nat_garra');
   const [novoNome, setNovoNome] = useState('');
   const [novoTraco1, setNovoTraco1] = useState('destreza');
   const [novoTraco2, setNovoTraco2] = useState('nenhum');
   const [novoTipoExibicao, setNovoTipoExibicao] = useState<'dados' | 'total'>('dados');
   const [novoIcone, setNovoIcone] = useState('Swords');
   const [mensagemSucesso, setMensagemSucesso] = useState(false);
+
+  const armaDanoAtual = useMemo(
+    () => opcoesDano.find((a) => a.id === novoArmaId) || opcoesDano[0],
+    [opcoesDano, novoArmaId]
+  );
+
+  const previaDano = useMemo(() => {
+    if (novoTipoAtalho !== 'dano' || !armaDanoAtual) return null;
+    return calcularDetalhesAtalho(personagem, {
+      id: 'preview_dano',
+      nome: novoNome.trim() || `Dano ${armaDanoAtual.nome}`,
+      traco1: 'forca',
+      tipoExibicao: 'dados',
+      icone: novoIcone,
+      tipoAtalho: 'dano',
+      armaDanoNome: armaDanoAtual.nome,
+      armaDanoFormula: armaDanoAtual.dano,
+    });
+  }, [novoTipoAtalho, armaDanoAtual, personagem, novoNome, novoIcone]);
 
   // Traços disponíveis: Atributos, Habilidades e Disciplinas que o personagem possui
   const atributosOpcoes = Object.entries(MAPA_TRACOS).filter(([_, info]) => info.tipo === 'atributo');
@@ -64,6 +92,27 @@ export const ModalConfigAtalhosPersonagem: React.FC<ModalConfigAtalhosPersonagem
 
   const handleAdicionar = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (novoTipoAtalho === 'dano') {
+      if (!armaDanoAtual) return;
+      const nomeFinal = novoNome.trim() || `Dano ${armaDanoAtual.nome}`;
+      const novo: AtalhoParadaDado = {
+        id: 'at_dano_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        nome: nomeFinal,
+        traco1: 'forca',
+        traco2: 'nenhum',
+        tipoExibicao: 'dados',
+        icone: novoIcone,
+        tipoAtalho: 'dano',
+        armaDanoNome: armaDanoAtual.nome,
+        armaDanoFormula: armaDanoAtual.dano,
+      };
+      setListaAtalhos((prev) => [...prev, novo]);
+      setTemCustom(true);
+      setNovoNome('');
+      return;
+    }
+
     if (!novoNome.trim()) {
       alert('Por favor, informe o nome do teste ou atalho.');
       return;
@@ -76,6 +125,7 @@ export const ModalConfigAtalhosPersonagem: React.FC<ModalConfigAtalhosPersonagem
       traco2: novoTraco2 === 'nenhum' ? undefined : novoTraco2,
       tipoExibicao: novoTipoExibicao,
       icone: novoIcone,
+      tipoAtalho: 'teste',
     };
 
     setListaAtalhos((prev) => [...prev, novo]);
@@ -194,11 +244,7 @@ export const ModalConfigAtalhosPersonagem: React.FC<ModalConfigAtalhosPersonagem
               {listaAtalhos.map((atalho) => {
                 const IconeComp = getIconeAtalho(atalho.icone);
                 const detalhes = calcularDetalhesAtalho(personagem, atalho);
-                const descFormula = `${MAPA_TRACOS[atalho.traco1]?.label || atalho.traco1}${
-                  atalho.traco2 && atalho.traco2 !== 'nenhum'
-                    ? ` + ${MAPA_TRACOS[atalho.traco2]?.label || atalho.traco2}`
-                    : ''
-                }${detalhes.rotuloModificador ? ` [${detalhes.rotuloModificador}]` : ''}`;
+                const descFormula = descreverFormulaAtalho(atalho, detalhes);
 
                 return (
                   <div
@@ -225,18 +271,29 @@ export const ModalConfigAtalhosPersonagem: React.FC<ModalConfigAtalhosPersonagem
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`font-mono text-xs font-bold ${
-                          detalhes.temOnus
-                            ? 'text-amber-300'
-                            : detalhes.temBonus
-                            ? 'text-green-300'
-                            : 'text-[#d4af37]'
-                        }`}
-                      >
-                        {detalhes.textoExibicao}
-                      </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {detalhes.isAtalhoDano ? (
+                        <div className="flex items-center gap-1 font-mono text-xs font-bold">
+                          <span className="text-[#d4af37]">{detalhes.dadosDanoTexto}</span>
+                          {detalhes.potenciaAuto && detalhes.potenciaAuto > 0 ? (
+                            <span className="text-[10px] text-red-300 bg-red-950/60 border border-red-800/70 px-1 rounded-xs">
+                              +{detalhes.potenciaAuto} aut.
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <span
+                          className={`font-mono text-xs font-bold ${
+                            detalhes.temOnus
+                              ? 'text-amber-300'
+                              : detalhes.temBonus
+                              ? 'text-green-300'
+                              : 'text-[#d4af37]'
+                          }`}
+                        >
+                          {detalhes.textoExibicao}
+                        </span>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleRemover(atalho.id)}
@@ -258,21 +315,49 @@ export const ModalConfigAtalhosPersonagem: React.FC<ModalConfigAtalhosPersonagem
           onSubmit={handleAdicionar}
           className="bg-[#150e12] border border-[#2b1418] p-3.5 rounded-xs space-y-3"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] flex items-center gap-1.5">
               <Plus className="w-3.5 h-3.5 text-[#ef4444]" /> Adicionar Atalho Rápido
             </h4>
+            <div className="flex items-center gap-1 bg-[#1b1115] border border-[#3b181b] p-0.5 rounded-xs">
+              <button
+                type="button"
+                onClick={() => setNovoTipoAtalho('teste')}
+                className={`px-2 py-1 text-[10px] font-bold uppercase rounded-xs cursor-pointer transition-colors ${
+                  novoTipoAtalho === 'teste'
+                    ? 'bg-[#8b0000] text-white'
+                    : 'text-[#a89f91] hover:text-white'
+                }`}
+              >
+                Teste (Traços)
+              </button>
+              <button
+                type="button"
+                onClick={() => setNovoTipoAtalho('dano')}
+                className={`px-2 py-1 text-[10px] font-bold uppercase rounded-xs cursor-pointer transition-colors ${
+                  novoTipoAtalho === 'dano'
+                    ? 'bg-[#8b0000] text-white'
+                    : 'text-[#a89f91] hover:text-white'
+                }`}
+              >
+                Dano (Força + Arma)
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label className="block text-[10px] text-[#a89f91] mb-1 font-semibold uppercase">
-                Nome do Teste / Ação
+                {novoTipoAtalho === 'dano' ? 'Nome do Atalho (Opcional)' : 'Nome do Teste / Ação'}
               </label>
               <input
                 type="text"
-                required
-                placeholder="Ex: Furtividade, Percepção + Alerta..."
+                required={novoTipoAtalho === 'teste'}
+                placeholder={
+                  novoTipoAtalho === 'dano' && armaDanoAtual
+                    ? `Ex: Dano ${armaDanoAtual.nome}`
+                    : 'Ex: Furtividade, Percepção + Alerta...'
+                }
                 value={novoNome}
                 onChange={(e) => setNovoNome(e.target.value)}
                 className="w-full bg-[#1e1317] border border-[#3b181b] px-2.5 py-1.5 text-xs text-[#ded6cb] rounded-xs focus:outline-none focus:border-[#8b0000]"
@@ -296,6 +381,68 @@ export const ModalConfigAtalhosPersonagem: React.FC<ModalConfigAtalhosPersonagem
               </select>
             </div>
 
+            {novoTipoAtalho === 'dano' ? (
+              <div className="sm:col-span-2 space-y-2">
+                <div>
+                  <label className="block text-[10px] text-[#a89f91] mb-1 font-semibold uppercase">
+                    Arma ou Golpe (Força + Arma • Potência Automática)
+                  </label>
+                  <select
+                    value={novoArmaId}
+                    onChange={(e) => setNovoArmaId(e.target.value)}
+                    className="w-full bg-[#1e1317] border border-[#3b181b] px-2.5 py-1.5 text-xs text-[#ded6cb] rounded-xs focus:outline-none focus:border-[#8b0000]"
+                  >
+                    {opcoesDano.some((a) => a.origem === 'ficha') && (
+                      <optgroup label="Armas na Ficha do Personagem" className="bg-[#181115] text-[#d4af37]">
+                        {opcoesDano
+                          .filter((a) => a.origem === 'ficha')
+                          .map((a) => (
+                            <option key={a.id} value={a.id} className="text-[#ded6cb]">
+                              {a.nome} ({a.dano})
+                            </option>
+                          ))}
+                      </optgroup>
+                    )}
+                    <optgroup label="Ataques Naturais (1ª Edição)" className="bg-[#181115] text-[#ef4444]">
+                      {opcoesDano
+                        .filter((a) => a.origem === 'natural')
+                        .map((a) => (
+                          <option key={a.id} value={a.id} className="text-[#ded6cb]">
+                            {a.nome} ({a.dano})
+                          </option>
+                        ))}
+                    </optgroup>
+                    <optgroup label="Armas do Catálogo (1ª Edição)" className="bg-[#181115] text-[#d4af37]">
+                      {opcoesDano
+                        .filter((a) => a.origem === 'catalogo')
+                        .map((a) => (
+                          <option key={a.id} value={a.id} className="text-[#ded6cb]">
+                            {a.nome} ({a.dano})
+                          </option>
+                        ))}
+                    </optgroup>
+                  </select>
+                </div>
+
+                {previaDano && (
+                  <div className="bg-[#1b1014] border border-[#3b181b] rounded-xs px-2.5 py-1.5 flex items-center justify-between text-[11px]">
+                    <span className="text-[#a89f91]">
+                      Prévia (<strong className="text-white">Força {previaDano.valorBase}</strong> +{' '}
+                      {armaDanoAtual?.nome}):
+                    </span>
+                    <div className="flex items-center gap-1 font-mono font-bold">
+                      <span className="text-[#d4af37]">{previaDano.dadosDanoTexto}</span>
+                      {previaDano.potenciaAuto && previaDano.potenciaAuto > 0 ? (
+                        <span className="text-[10px] text-red-300 bg-red-950/60 border border-red-800/70 px-1.5 py-0.2 rounded-xs">
+                          +{previaDano.potenciaAuto} aut. (Potência)
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
             <div>
               <label className="block text-[10px] text-[#a89f91] mb-1 font-semibold uppercase">
                 1º Traço (Principal)
@@ -368,9 +515,12 @@ export const ModalConfigAtalhosPersonagem: React.FC<ModalConfigAtalhosPersonagem
                 )}
               </select>
             </div>
+              </>
+            )}
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1">
+            {novoTipoAtalho === 'teste' ? (
             <div className="flex items-center gap-3 text-xs">
               <span className="text-[10px] text-[#a89f91] font-semibold uppercase">Exibir como:</span>
               <label className="inline-flex items-center gap-1 cursor-pointer">
@@ -396,6 +546,11 @@ export const ModalConfigAtalhosPersonagem: React.FC<ModalConfigAtalhosPersonagem
                 <span className="text-[11px] text-[#ded6cb]">Total Fixo (Ex: 5)</span>
               </label>
             </div>
+            ) : (
+              <span className="text-[10px] text-[#a89f91]">
+                Potência aparece como automático, sem somar aos dados.
+              </span>
+            )}
 
             <button
               type="submit"

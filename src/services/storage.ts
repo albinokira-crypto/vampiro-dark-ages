@@ -11,6 +11,7 @@ import type {
   CatalogoArmaduraItem,
   TabelaTeste,
   InstanciaBestiarioAtiva,
+  OverrideTestePoderDisciplina,
 } from '../types';
 import { ATALHOS_CARD_PADRAO } from '../data/atalhosCard';
 import { calcularGeracaoEpoolSangue } from '../data/darkAges1e';
@@ -86,6 +87,7 @@ export const CONFIGURACAO_MESA_PADRAO: ConfiguracaoMesa = {
   catalogoQualidadesDefeitos: QUALIDADES_DEFEITOS_1E,
   catalogoLivro1eVersao: 2,
   tabelasTestes: TABELAS_TESTES_PADRAO_1E,
+  overridesTestesDisciplinas: {},
   personagensSessaoIds: [],
   bestiarioAtivos: [],
 };
@@ -569,6 +571,9 @@ export const storageService = {
       if (!Array.isArray(parsed.tabelasTestes) || parsed.tabelasTestes.length === 0) {
         parsed.tabelasTestes = TABELAS_TESTES_PADRAO_1E;
       }
+      if (!parsed.overridesTestesDisciplinas || typeof parsed.overridesTestesDisciplinas !== 'object') {
+        parsed.overridesTestesDisciplinas = {};
+      }
       if (!Array.isArray(parsed.bestiarioAtivos)) {
         parsed.bestiarioAtivos = [];
       }
@@ -598,6 +603,9 @@ export const storageService = {
           const precisaSincronizarMigracao = garantirCatalogosMesa(mesclado);
           if (!Array.isArray(mesclado.tabelasTestes) || mesclado.tabelasTestes.length === 0) {
             mesclado.tabelasTestes = TABELAS_TESTES_PADRAO_1E;
+          }
+          if (!mesclado.overridesTestesDisciplinas || typeof mesclado.overridesTestesDisciplinas !== 'object') {
+            mesclado.overridesTestesDisciplinas = {};
           }
           if (!Array.isArray(mesclado.bestiarioAtivos)) {
             mesclado.bestiarioAtivos = [];
@@ -710,6 +718,14 @@ export const storageService = {
   async salvarTabelasTestes(tabelas: TabelaTeste[]): Promise<void> {
     const config = this.getConfiguracaoMesa();
     config.tabelasTestes = tabelas;
+    await this.salvarConfiguracaoMesa(config);
+  },
+
+  async salvarOverridesTestesDisciplinas(
+    overrides: Record<string, OverrideTestePoderDisciplina>
+  ): Promise<void> {
+    const config = this.getConfiguracaoMesa();
+    config.overridesTestesDisciplinas = overrides;
     await this.salvarConfiguracaoMesa(config);
   },
 

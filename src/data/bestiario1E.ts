@@ -2,9 +2,11 @@ import type {
   CategoriaBestiario,
   CriaturaBestiarioModelo,
   NivelVitalidade,
+  OverrideTestePoderDisciplina,
 } from '../types';
 import {
   TESTES_DISCIPLINAS_1E,
+  aplicarOverridesDisciplinas,
   type DisciplinaTestesInfo,
 } from './testesDisciplinas1E';
 import { OUTRAS_DISCIPLINAS_TESTES } from './outrasDisciplinas';
@@ -1376,13 +1378,19 @@ function normalizarNomePoder(texto: string): string {
     .toLowerCase();
 }
 
-export function buscarDetalhesPoderBestiario(nome: string): DisciplinaTestesInfo | null {
+export function buscarDetalhesPoderBestiario(
+  nome: string,
+  overrides?: Record<string, OverrideTestePoderDisciplina>
+): DisciplinaTestesInfo | null {
   const alvo = normalizarNomePoder(nome);
-  const todas: DisciplinaTestesInfo[] = [
-    ...TESTES_DISCIPLINAS_1E,
-    ...OUTRAS_DISCIPLINAS_TESTES,
-    ...PODERES_EXTRAS_BESTIARIO,
-  ];
+  const todas: DisciplinaTestesInfo[] = aplicarOverridesDisciplinas(
+    [
+      ...TESTES_DISCIPLINAS_1E,
+      ...OUTRAS_DISCIPLINAS_TESTES,
+      ...PODERES_EXTRAS_BESTIARIO,
+    ],
+    overrides
+  );
   return (
     todas.find((d) => {
       const n = normalizarNomePoder(d.nome);

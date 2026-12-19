@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import type {
   ConfiguracaoMesa,
   AtalhoParadaDado,
@@ -33,6 +33,8 @@ import {
   ATALHOS_CARD_PADRAO,
   ICONES_DISPONIVEIS,
   getIconeAtalho,
+  listarOpcoesDanoAtalho,
+  descreverFormulaAtalho,
 } from '../data/atalhosCard';
 
 interface PainelConfigMestreProps {
@@ -359,6 +361,12 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
   };
 
   // Estados locais para cadastrar novo atalho no card
+  const opcoesDano = useMemo(
+    () => listarOpcoesDanoAtalho(config.catalogoArmas),
+    [config.catalogoArmas]
+  );
+  const [novoTipoAtalho, setNovoTipoAtalho] = useState<'teste' | 'dano'>('teste');
+  const [novoArmaId, setNovoArmaId] = useState<string>(() => opcoesDano[0]?.id || 'nat_garra');
   const [novoNome, setNovoNome] = useState('');
   const [novoTraco1, setNovoTraco1] = useState('destreza');
   const [novoTraco2, setNovoTraco2] = useState('nenhum');
@@ -388,6 +396,30 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
 
   const handleAdicionarAtalho = (e: React.MouseEvent) => {
     e.preventDefault();
+    const listaAtual = config.atalhosCard || ATALHOS_CARD_PADRAO;
+
+    if (novoTipoAtalho === 'dano') {
+      const armaObj = opcoesDano.find((a) => a.id === novoArmaId) || opcoesDano[0];
+      if (!armaObj) return;
+      const novoAtalho: AtalhoParadaDado = {
+        id: 'atalho_dano_' + Date.now().toString(36),
+        nome: novoNome.trim() || `Dano ${armaObj.nome}`,
+        traco1: 'forca',
+        traco2: 'nenhum',
+        tipoExibicao: 'dados',
+        icone: novoIcone,
+        tipoAtalho: 'dano',
+        armaDanoNome: armaObj.nome,
+        armaDanoFormula: armaObj.dano,
+      };
+      setConfig({
+        ...config,
+        atalhosCard: [...listaAtual, novoAtalho],
+      });
+      setNovoNome('');
+      return;
+    }
+
     if (!novoNome.trim()) {
       alert('Por favor, informe o nome do atalho.');
       return;
@@ -400,9 +432,9 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
       traco2: novoTraco2 === 'nenhum' ? undefined : novoTraco2,
       tipoExibicao: novoTipoExibicao,
       icone: novoIcone,
+      tipoAtalho: 'teste',
     };
 
-    const listaAtual = config.atalhosCard || ATALHOS_CARD_PADRAO;
     setConfig({
       ...config,
       atalhosCard: [...listaAtual, novoAtalho],
@@ -846,11 +878,7 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {atalhosAtuais.map((atalho) => {
                   const IconeComp = getIconeAtalho(atalho.icone);
-                  const label1 = MAPA_TRACOS[atalho.traco1]?.label || atalho.traco1;
-                  const label2 =
-                    atalho.traco2 && atalho.traco2 !== 'nenhum'
-                      ? ` + ${MAPA_TRACOS[atalho.traco2]?.label || atalho.traco2}`
-                      : '';
+                  const descAtalho = descreverFormulaAtalho(atalho);
 
                   return (
                     <div
@@ -866,17 +894,22 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
                             <span>{atalho.nome}</span>
                             <span
                               className={`text-[9px] px-1 py-0.2 rounded font-mono font-semibold ${
-                                atalho.tipoExibicao === 'total'
+                                atalho.tipoAtalho === 'dano'
+                                  ? 'bg-red-950/70 text-red-300 border border-red-800/80'
+                                  : atalho.tipoExibicao === 'total'
                                   ? 'bg-blue-950/60 text-blue-300 border border-blue-900'
                                   : 'bg-amber-950/60 text-amber-300 border border-amber-900'
                               }`}
                             >
-                              {atalho.tipoExibicao === 'total' ? 'Total (ex: 5)' : 'Dados (ex: 5d10)'}
+                              {atalho.tipoAtalho === 'dano'
+                                ? 'Dano (For+Arma)'
+                                : atalho.tipoExibicao === 'total'
+                                ? 'Total (ex: 5)'
+                                : 'Dados (ex: 5d10)'}
                             </span>
                           </div>
                           <div className="text-[10px] text-[#8e8273] truncate">
-                            {label1}
-                            {label2}
+                            {descAtalho}
                           </div>
                         </div>
                       </div>
@@ -897,15 +930,43 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
 
             {/* Box para Cadastrar Novo Atalho */}
             <div className="bg-[#1b1014] border border-[#522228] p-3 rounded-xs space-y-3">
-              <span className="text-[11px] font-gothic font-bold uppercase tracking-wider text-[#ef4444] flex items-center gap-1.5">
-                <Plus className="w-3.5 h-3.5" /> Adicionar Novo Atalho ao Card
-              </span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[11px] font-gothic font-bold uppercase tracking-wider text-[#ef4444] flex items-center gap-1.5">
+                  <Plus className="w-3.5 h-3.5" /> Adicionar Novo Atalho ao Card
+                </span>
+                <div className="flex items-center gap-1 bg-[#120d10] border border-[#3b181b] p-0.5 rounded-xs">
+                  <button
+                    type="button"
+                    onClick={() => setNovoTipoAtalho('teste')}
+                    className={`px-2 py-0.5 text-[10px] font-bold uppercase rounded-xs cursor-pointer transition-colors ${
+                      novoTipoAtalho === 'teste'
+                        ? 'bg-[#8b0000] text-white'
+                        : 'text-[#a89f91] hover:text-white'
+                    }`}
+                  >
+                    Teste
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNovoTipoAtalho('dano')}
+                    className={`px-2 py-0.5 text-[10px] font-bold uppercase rounded-xs cursor-pointer transition-colors ${
+                      novoTipoAtalho === 'dano'
+                        ? 'bg-[#8b0000] text-white'
+                        : 'text-[#a89f91] hover:text-white'
+                    }`}
+                  >
+                    Dano (Força + Arma)
+                  </button>
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Nome do Atalho */}
                 <div className="sm:col-span-2">
                   <label className="block text-[10px] text-[#a89f91] mb-1 font-semibold">
-                    Nome do Atalho (ex: Ataque c/ Arco, Investigação, etc.)
+                    {novoTipoAtalho === 'dano'
+                      ? 'Nome do Atalho de Dano (opcional — ex: Dano Espada Longa)'
+                      : 'Nome do Atalho (ex: Ataque c/ Arco, Investigação, etc.)'}
                   </label>
                   <input
                     type="text"
@@ -916,6 +977,38 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
                   />
                 </div>
 
+                {novoTipoAtalho === 'dano' ? (
+                  <div className="sm:col-span-2">
+                    <label className="block text-[10px] text-[#a89f91] mb-1 font-semibold">
+                      Arma / Ataque Natural (Força + Arma • Potência Automática sem somar aos dados)
+                    </label>
+                    <select
+                      value={novoArmaId}
+                      onChange={(e) => setNovoArmaId(e.target.value)}
+                      className="w-full bg-[#120d10] border border-[#3b181b] px-2 py-1.5 text-xs text-[#ded6cb] rounded-xs focus:outline-none focus:border-[#8b0000]"
+                    >
+                      <optgroup label="Ataques Naturais (1ª Ed.)">
+                        {opcoesDano
+                          .filter((a) => a.origem === 'natural')
+                          .map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.nome} ({a.dano})
+                            </option>
+                          ))}
+                      </optgroup>
+                      <optgroup label="Armas do Catálogo (1ª Ed.)">
+                        {opcoesDano
+                          .filter((a) => a.origem === 'catalogo')
+                          .map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.nome} ({a.dano})
+                            </option>
+                          ))}
+                      </optgroup>
+                    </select>
+                  </div>
+                ) : (
+                  <>
                 {/* 1º Traço */}
                 <div>
                   <label className="block text-[10px] text-[#a89f91] mb-1 font-semibold">
@@ -987,6 +1080,8 @@ export const PainelConfigMestre: React.FC<PainelConfigMestreProps> = ({ onFechar
                     <option value="total">Apenas Total Numérico (ex: 5)</option>
                   </select>
                 </div>
+                  </>
+                )}
 
                 {/* Ícone */}
                 <div>

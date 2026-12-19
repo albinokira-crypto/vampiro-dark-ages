@@ -16,6 +16,23 @@ export interface AtalhoParadaDado {
   traco2?: string;
   tipoExibicao: 'total' | 'dados';
   icone?: string;
+  tipoAtalho?: 'teste' | 'dano';
+  armaDanoNome?: string;
+  armaDanoFormula?: string;
+}
+
+export interface OverrideTestePoderDisciplina {
+  disciplinaId: string;
+  nivel: number;
+  nomePoderOriginal: string;
+  nomePoder: string;
+  paradaDados: string;
+  dificuldade: string;
+  custo: string;
+  duracao: string;
+  efeito: string;
+  variacao?: string;
+  livroFonte?: string;
 }
 
 export interface CargoElisio {
@@ -110,6 +127,7 @@ export interface ConfiguracaoMesa {
   catalogoQualidadesDefeitos?: ModeloQualidadeDefeito[];
   catalogoLivro1eVersao?: number;
   tabelasTestes?: TabelaTeste[];
+  overridesTestesDisciplinas?: Record<string, OverrideTestePoderDisciplina>;
   personagensSessaoIds?: string[];
   bestiarioAtivos?: InstanciaBestiarioAtiva[];
 }
