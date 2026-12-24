@@ -11,6 +11,7 @@ interface InlineFieldProps {
   readonly?: boolean;
   className?: string;
   labelCls?: string;
+  commitAoDigitar?: boolean;
 }
 
 export const InlineField: React.FC<InlineFieldProps> = ({
@@ -24,9 +25,11 @@ export const InlineField: React.FC<InlineFieldProps> = ({
   readonly = false,
   className = '',
   labelCls = '',
+  commitAoDigitar = false,
 }) => {
   const [editing, setEditing] = useState(false);
   const [tempValue, setTempValue] = useState(String(value ?? ''));
+  const valorOriginalRef = useRef(String(value ?? ''));
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const autoResize = () => {
@@ -37,18 +40,15 @@ export const InlineField: React.FC<InlineFieldProps> = ({
   };
 
   useEffect(() => {
-    setTempValue(String(value ?? ''));
-  }, [value]);
-
-  useEffect(() => {
-    if (editing && multiline) {
-      autoResize();
+    if (editing && multiline && textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${Math.max(rows * 24, textareaRef.current.scrollHeight)}px`;
     }
-  }, [editing, multiline, tempValue]);
+  }, [editing, multiline, rows, tempValue]);
 
   const handleBlur = () => {
     setEditing(false);
-    if (tempValue !== String(value)) {
+    if (tempValue !== String(value ?? '')) {
       onChange(tempValue);
     }
   };
@@ -57,8 +57,12 @@ export const InlineField: React.FC<InlineFieldProps> = ({
     if (!multiline && e.key === 'Enter') {
       handleBlur();
     } else if (e.key === 'Escape') {
-      setTempValue(String(value ?? ''));
+      const original = valorOriginalRef.current;
+      setTempValue(original);
       setEditing(false);
+      if (commitAoDigitar && original !== String(value ?? '')) {
+        onChange(original);
+      }
     }
   };
 
@@ -84,8 +88,10 @@ export const InlineField: React.FC<InlineFieldProps> = ({
             rows={rows}
             value={tempValue}
             onChange={(e) => {
-              setTempValue(e.target.value);
+              const novo = e.target.value;
+              setTempValue(novo);
               autoResize();
+              if (commitAoDigitar) onChange(novo);
             }}
             onBlur={handleBlur}
             onKeyDown={handleKeyDown}
@@ -97,7 +103,11 @@ export const InlineField: React.FC<InlineFieldProps> = ({
             autoFocus
             type={type}
             value={tempValue}
-            onChange={(e) => setTempValue(e.target.value)}
+            onChange={(e) => {
+              const novo = e.target.value;
+              setTempValue(novo);
+              if (commitAoDigitar) onChange(novo);
+            }}
             onBlur={handleBlur}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
@@ -106,7 +116,11 @@ export const InlineField: React.FC<InlineFieldProps> = ({
         )
       ) : (
         <div
-          onClick={() => setEditing(true)}
+          onClick={() => {
+            valorOriginalRef.current = String(value ?? '');
+            setTempValue(valorOriginalRef.current);
+            setEditing(true);
+          }}
           title="Clique para editar este campo diretamente"
           className={`
             cursor-pointer py-1 px-1.5 rounded-xs border-b border-[#3b181b] hover:border-[#8b0000] hover:bg-white/5 transition-all text-xs sm:text-sm leading-relaxed

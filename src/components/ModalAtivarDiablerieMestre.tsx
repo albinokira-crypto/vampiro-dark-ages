@@ -62,19 +62,37 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
 
   useEffect(() => {
     let ativo = true;
-    if (isMestre) {
-      storageService.sincronizarPersonagensRemotos(usuarioAtual).then((lista) => {
-        if (ativo && Array.isArray(lista)) {
-          setPersonagens(lista.filter((p) => p.id !== ficha.id && !p.morteFinalDiablerie));
-        }
-      });
-    } else {
-      Promise.all([
-        storageService.carregarNpcsDiablerie(usuarioAtual.id),
-        storageService.sincronizarPersonagensRemotos(usuarioAtual),
-      ]).then(([npcsDiab, personagensCronica]) => {
-        if (!ativo) return;
-        const mapa = new Map<string, Personagem>();
+    Promise.all([
+      storageService.carregarNpcsDiablerie(usuarioAtual.id),
+      storageService.sincronizarPersonagensRemotos(usuarioAtual),
+    ]).then(([npcsDiab, personagensCronica]) => {
+      if (!ativo) return;
+      const mapa = new Map<string, Personagem>();
+      if (isMestre) {
+        personagensCronica.forEach((p) => {
+          if (p.id !== ficha.id && !p.morteFinalDiablerie) {
+            mapa.set(p.id, p);
+          }
+        });
+        npcsDiab.forEach((npc) => {
+          if (npc.id !== ficha.id && !npc.morteFinalDiablerie) {
+            const existente = mapa.get(npc.id);
+            mapa.set(
+              npc.id,
+              existente
+                ? {
+                    ...existente,
+                    nome: npc.nome || existente.nome,
+                    cla: npc.cla || existente.cla,
+                    geracao: npc.geracao || existente.geracao,
+                    conceito: npc.conceito || existente.conceito,
+                    disponivelDiablerie: true,
+                  }
+                : npc
+            );
+          }
+        });
+      } else {
         npcsDiab.forEach((p) => {
           if (p.id !== ficha.id && !p.morteFinalDiablerie) {
             mapa.set(p.id, p);
@@ -85,10 +103,10 @@ export const ModalAtivarDiablerieMestre: React.FC<ModalAtivarDiablerieMestreProp
             mapa.set(p.id, p);
           }
         });
-        setPersonagens(Array.from(mapa.values()));
-        setCarregandoAlvos(false);
-      });
-    }
+      }
+      setPersonagens(Array.from(mapa.values()));
+      setCarregandoAlvos(false);
+    });
     return () => {
       ativo = false;
     };

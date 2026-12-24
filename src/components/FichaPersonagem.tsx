@@ -491,13 +491,75 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [ficha, podeEditar]);
 
+  const sincronizarNpcComCronica = useCallback(
+    async (fichaAtualizada: Personagem) => {
+      if (usuarioAtual.role !== 'mestre' || fichaAtualizada.tipo !== 'npc') return;
+      try {
+        const local = storageService.getDadosCronicaMestre();
+        const cronicaAtual =
+          (local.cenarios || []).length > 0
+            ? local
+            : await storageService.carregarCronicaRemota(usuarioAtual);
+        if (!Array.isArray(cronicaAtual.cenarios) || cronicaAtual.cenarios.length === 0) {
+          return;
+        }
+        const agoraIso = fichaAtualizada.updatedAt || new Date().toISOString();
+        const disciplinasTexto = (fichaAtualizada.disciplinas || [])
+          .filter((d) => (d.nivel || 0) > 0)
+          .map((d) => `${d.nome} ${d.nivel}`)
+          .join(', ');
+
+        let alterouCronica = false;
+        const cenariosAtualizados = cronicaAtual.cenarios.map((cen) => ({
+          ...cen,
+          npcs: (cen.npcs || []).map((npc) => {
+            if (npc.personagemId === fichaAtualizada.id) {
+              alterouCronica = true;
+              return {
+                ...npc,
+                nome: fichaAtualizada.nome || npc.nome,
+                claOuAfiliacao: fichaAtualizada.cla || npc.claOuAfiliacao,
+                geracao: fichaAtualizada.geracao || npc.geracao,
+                tituloOuFuncao: fichaAtualizada.conceito || npc.tituloOuFuncao,
+                disciplinasCronica: disciplinasTexto || npc.disciplinasCronica,
+                foto: fichaAtualizada.foto !== undefined ? fichaAtualizada.foto : npc.foto,
+                disponivelDiablerie: fichaAtualizada.morteFinalDiablerie
+                  ? false
+                  : Boolean(fichaAtualizada.disponivelDiablerie),
+                atualizadoEm: agoraIso,
+              };
+            }
+            return npc;
+          }),
+        }));
+        if (alterouCronica) {
+          await storageService.salvarCronicaMestre(
+            { ...cronicaAtual, cenarios: cenariosAtualizados },
+            usuarioAtual
+          );
+        }
+      } catch {
+        // Ignora se offline
+      }
+    },
+    [usuarioAtual]
+  );
+
   const handleSalvar = useCallback(() => {
     if (!podeEditar) return;
-    onSalvar(ficha);
+    const atualizada: Personagem = {
+      ...ficha,
+      updatedAt: new Date().toISOString(),
+    };
+    setFicha(atualizada);
+    onSalvar(atualizada);
     setHasChanges(false);
     setMensagemSalvo(true);
     setTimeout(() => setMensagemSalvo(false), 3000);
-  }, [ficha, onSalvar, podeEditar]);
+    if (atualizada.tipo === 'npc' && usuarioAtual.role === 'mestre') {
+      void sincronizarNpcComCronica(atualizada);
+    }
+  }, [ficha, onSalvar, podeEditar, sincronizarNpcComCronica, usuarioAtual.role]);
 
   const handleVoltarComAviso = () => {
     if (hasChanges) {
@@ -1311,29 +1373,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
     setFicha(atualizada);
     setHasChanges(false);
     await storageService.salvarPersonagem(atualizada);
-
-    try {
-      const cronicaAtual = storageService.getDadosCronicaMestre();
-      let alterouCronica = false;
-      const cenariosAtualizados = (cronicaAtual.cenarios || []).map((cen) => ({
-        ...cen,
-        npcs: (cen.npcs || []).map((npc) => {
-          if (npc.personagemId === atualizada.id) {
-            alterouCronica = true;
-            return { ...npc, disponivelDiablerie: novoStatus, atualizadoEm: agoraIso };
-          }
-          return npc;
-        }),
-      }));
-      if (alterouCronica) {
-        await storageService.salvarCronicaMestre(
-          { ...cronicaAtual, cenarios: cenariosAtualizados },
-          usuarioAtual
-        );
-      }
-    } catch {
-      // Ignora se offline
-    }
+    await sincronizarNpcComCronica(atualizada);
 
     setSucessoXP(
       novoStatus
@@ -2922,6 +2962,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                     onChange={(val) => handleHeaderChange('nome', val)}
                     placeholder="Nome do personagem"
                     readonly={!podeEditar}
+                    commitAoDigitar={true}
                   />
                   <InlineField
                     label="Jogador"
@@ -2929,6 +2970,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                     onChange={(val) => handleHeaderChange('jogador', val)}
                     placeholder="Seu nome real"
                     readonly={!podeEditar}
+                    commitAoDigitar={true}
                   />
                 </div>
 

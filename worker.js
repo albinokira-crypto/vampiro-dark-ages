@@ -546,9 +546,11 @@ export default {
               cenario.npcs.forEach((npc) => {
                 if (!npc || npc.morteFinalDiablerie || npc.status === 'morto') return;
                 if (npc.personagemId) {
-                  if (npc.disponivelDiablerie === true) {
-                    cronicaNpcsPorPersonagemId.set(npc.personagemId, { cenario, npc });
-                  }
+                  cronicaNpcsPorPersonagemId.set(npc.personagemId, {
+                    cenario,
+                    npc,
+                    liberado: npc.disponivelDiablerie === true,
+                  });
                   return;
                 }
                 if (npc.disponivelDiablerie === true) {
@@ -559,27 +561,37 @@ export default {
           }
 
           const idsEmitidos = new Set();
-          const formatarFichaNpcDiablerie = (p) => ({
-            id: p.id,
-            usuarioId: p.usuarioId,
-            usuarioNome: p.usuarioNome,
-            tipo: p.tipo || 'npc',
-            nome: p.nome,
-            jogador: p.jogador || '',
-            cla: p.cla || '',
-            geracao: p.geracao || '',
-            conceito: p.conceito || '',
-            foto: p.foto || '',
-            disponivelDiablerie: true,
-            atributos: p.atributos || {},
-            habilidades: p.habilidades || {},
-            disciplinas: Array.isArray(p.disciplinas) ? p.disciplinas : [],
-          });
+          const formatarFichaNpcDiablerie = (p) => {
+            const vinculoCronica = cronicaNpcsPorPersonagemId.get(p.id);
+            const npcCronica = vinculoCronica?.npc;
+            const cronicaTs = npcCronica?.atualizadoEm ? Date.parse(npcCronica.atualizadoEm) : 0;
+            const fichaTs = p.updatedAt ? Date.parse(p.updatedAt) : 0;
+            const usarNomeCronica = Boolean(
+              npcCronica && (!p.nome || cronicaTs > fichaTs)
+            );
+            return {
+              id: p.id,
+              usuarioId: p.usuarioId,
+              usuarioNome: p.usuarioNome,
+              tipo: p.tipo || 'npc',
+              nome: usarNomeCronica ? (npcCronica.nome || p.nome) : p.nome,
+              jogador: p.jogador || '',
+              cla: (usarNomeCronica ? npcCronica.claOuAfiliacao : p.cla) || p.cla || '',
+              geracao: (usarNomeCronica ? npcCronica.geracao : p.geracao) || p.geracao || '',
+              conceito: (usarNomeCronica ? npcCronica.tituloOuFuncao : p.conceito) || p.conceito || '',
+              foto: (usarNomeCronica ? npcCronica.foto : p.foto) || p.foto || '',
+              disponivelDiablerie: true,
+              atributos: p.atributos || {},
+              habilidades: p.habilidades || {},
+              disciplinas: Array.isArray(p.disciplinas) ? p.disciplinas : [],
+            };
+          };
 
           const npcsDiablerie = todosPersonagens
             .filter((p) => {
               if (!p || p.morteFinalDiablerie) return false;
-              if (cronicaNpcsPorPersonagemId.has(p.id) && p.disponivelDiablerie !== false) {
+              const vinculo = cronicaNpcsPorPersonagemId.get(p.id);
+              if (vinculo?.liberado && p.disponivelDiablerie !== false) {
                 return true;
               }
               if (p.tipo !== 'npc') return false;
@@ -594,8 +606,8 @@ export default {
             });
 
           // Garante inclusão caso tenha sido marcado em Crônica mas ainda vinculado com flag indefinida
-          cronicaNpcsPorPersonagemId.forEach(({ cenario, npc }, pid) => {
-            if (idsEmitidos.has(pid)) return;
+          cronicaNpcsPorPersonagemId.forEach(({ cenario, npc, liberado }, pid) => {
+            if (!liberado || idsEmitidos.has(pid)) return;
             const ficha = mapaPersonagensPorId.get(pid);
             if (!ficha || ficha.morteFinalDiablerie) return;
             idsEmitidos.add(pid);

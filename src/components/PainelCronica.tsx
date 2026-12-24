@@ -224,17 +224,26 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
   };
 
   // ==================== HANDLERS DE NPC ====================
-  const sincronizarDiablerieComFichaVinculada = async (
-    personagemId: string | undefined,
-    liberar: boolean
+  const sincronizarNpcCronicaComFichaVinculada = async (
+    npc: NpcCronica,
+    liberarOverride?: boolean
   ) => {
-    if (!personagemId) return;
-    const ficha = mapaPersonagensPorId.get(personagemId);
+    if (!npc.personagemId) return;
+    const ficha = mapaPersonagensPorId.get(npc.personagemId);
     if (!ficha || ficha.morteFinalDiablerie) return;
+    const agoraIso = npc.atualizadoEm || new Date().toISOString();
+    const liberar =
+      liberarOverride !== undefined ? liberarOverride : Boolean(npc.disponivelDiablerie);
+
     const atualizada: Personagem = {
       ...ficha,
+      nome: npc.nome?.trim() || ficha.nome,
+      cla: npc.claOuAfiliacao?.trim() || ficha.cla,
+      geracao: npc.geracao?.trim() || ficha.geracao,
+      conceito: npc.tituloOuFuncao?.trim() || ficha.conceito,
+      foto: npc.foto !== undefined ? (npc.foto || undefined) : ficha.foto,
       disponivelDiablerie: liberar,
-      updatedAt: new Date().toISOString(),
+      updatedAt: agoraIso,
     };
     await storageService.salvarPersonagem(atualizada);
     onAtualizarPersonagemGlobal(atualizada);
@@ -242,21 +251,22 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
 
   const handleSalvarNpc = async (npcSalvo: NpcCronica) => {
     if (!cenarioAtivo) return;
+    const npcComTs: NpcCronica = {
+      ...npcSalvo,
+      atualizadoEm: new Date().toISOString(),
+    };
     atualizarCenarioAtivo((cen) => {
-      const existe = cen.npcs.some((n) => n.id === npcSalvo.id);
+      const existe = cen.npcs.some((n) => n.id === npcComTs.id);
       return {
         ...cen,
         npcs: existe
-          ? cen.npcs.map((n) => (n.id === npcSalvo.id ? npcSalvo : n))
-          : [...cen.npcs, npcSalvo],
+          ? cen.npcs.map((n) => (n.id === npcComTs.id ? npcComTs : n))
+          : [...cen.npcs, npcComTs],
       };
     });
     setModalNpcAberto(null);
-    if (npcSalvo.personagemId) {
-      await sincronizarDiablerieComFichaVinculada(
-        npcSalvo.personagemId,
-        Boolean(npcSalvo.disponivelDiablerie)
-      );
+    if (npcComTs.personagemId) {
+      await sincronizarNpcCronicaComFichaVinculada(npcComTs);
     }
   };
 
@@ -274,22 +284,26 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
     const novoEstado = !estadoAtual;
     const agora = new Date().toISOString();
 
+    const npcAtualizado: NpcCronica = {
+      ...npc,
+      nome:
+        fichaVinculada &&
+        (Date.parse(fichaVinculada.updatedAt || '') || 0) >
+          (Date.parse(npc.atualizadoEm || '') || 0)
+          ? fichaVinculada.nome
+          : npc.nome,
+      disponivelDiablerie: novoEstado,
+      geracao: npc.geracao || fichaVinculada?.geracao || (novoEstado ? '12ª Geração' : ''),
+      atualizadoEm: agora,
+    };
+
     atualizarCenarioAtivo((cen) => ({
       ...cen,
-      npcs: cen.npcs.map((item) =>
-        item.id === npc.id
-          ? {
-              ...item,
-              disponivelDiablerie: novoEstado,
-              geracao: item.geracao || fichaVinculada?.geracao || (novoEstado ? '12ª Geração' : ''),
-              atualizadoEm: agora,
-            }
-          : item
-      ),
+      npcs: cen.npcs.map((item) => (item.id === npc.id ? npcAtualizado : item)),
     }));
 
     if (npc.personagemId) {
-      await sincronizarDiablerieComFichaVinculada(npc.personagemId, novoEstado);
+      await sincronizarNpcCronicaComFichaVinculada(npcAtualizado, novoEstado);
     }
   };
 
@@ -1071,7 +1085,18 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
                     const fichaVinculada = npc.personagemId
                       ? mapaPersonagensPorId.get(npc.personagemId)
                       : null;
-                    const fotoExibida = npc.foto || fichaVinculada?.foto;
+                    const fichaMaisRecente =
+                      fichaVinculada &&
+                      (Date.parse(fichaVinculada.updatedAt || '') || 0) >=
+                        (Date.parse(npc.atualizadoEm || '') || 0);
+                    const nomeExibido =
+                      fichaMaisRecente && fichaVinculada?.nome
+                        ? fichaVinculada.nome
+                        : npc.nome;
+                    const fotoExibida =
+                      fichaMaisRecente && fichaVinculada?.foto
+                        ? fichaVinculada.foto
+                        : npc.foto || fichaVinculada?.foto;
                     const morteEternaNpc =
                       npc.morteFinalDiablerie || fichaVinculada?.morteFinalDiablerie;
                     const alvoDiablerieAtivo =
@@ -1081,7 +1106,12 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
                           ? fichaVinculada.disponivelDiablerie ?? npc.disponivelDiablerie
                           : npc.disponivelDiablerie
                       );
-                    const geracaoExibida = npc.geracao || fichaVinculada?.geracao;
+                    const geracaoExibida =
+                      (fichaMaisRecente ? fichaVinculada?.geracao : npc.geracao) ||
+                      fichaVinculada?.geracao;
+                    const claExibida =
+                      (fichaMaisRecente ? fichaVinculada?.cla : npc.claOuAfiliacao) ||
+                      npc.claOuAfiliacao;
                     const disciplinasExibidas =
                       npc.disciplinasCronica ||
                       (fichaVinculada?.disciplinas || [])
@@ -1107,7 +1137,7 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
                                 {fotoExibida ? (
                                   <img
                                     src={fotoExibida}
-                                    alt={npc.nome}
+                                    alt={nomeExibido}
                                     className="w-full h-full object-cover"
                                   />
                                 ) : (
@@ -1116,7 +1146,7 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
                               </div>
                               <div className="min-w-0">
                                 <h4 className="text-sm sm:text-base font-gothic font-bold text-white truncate">
-                                  {npc.nome}
+                                  {nomeExibido}
                                 </h4>
                                 {npc.tituloOuFuncao && (
                                   <p className="text-[11px] text-[#d4af37] font-semibold truncate">
@@ -1141,7 +1171,23 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
                             <div className="flex items-center gap-1 shrink-0">
                               <button
                                 type="button"
-                                onClick={() => setModalNpcAberto({ npc })}
+                                onClick={() =>
+                                  setModalNpcAberto({
+                                    npc: fichaMaisRecente && fichaVinculada
+                                      ? {
+                                          ...npc,
+                                          nome: fichaVinculada.nome || npc.nome,
+                                          claOuAfiliacao:
+                                            fichaVinculada.cla || npc.claOuAfiliacao,
+                                          geracao: fichaVinculada.geracao || npc.geracao,
+                                          foto: fichaVinculada.foto || npc.foto,
+                                          disponivelDiablerie:
+                                            fichaVinculada.disponivelDiablerie ??
+                                            npc.disponivelDiablerie,
+                                        }
+                                      : npc,
+                                  })
+                                }
                                 className="p-1 rounded-xs bg-[#1c1015] hover:bg-[#2b1620] border border-[#3b181b] text-[#d4af37] hover:text-white cursor-pointer"
                                 title="Editar NPC"
                               >
@@ -1159,9 +1205,9 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
                           </div>
 
                           <div className="flex flex-wrap gap-1.5 text-[11px]">
-                            {npc.claOuAfiliacao && (
+                            {claExibida && (
                               <span className="px-2 py-0.5 rounded-xs bg-[#1a1015] border border-[#3b181b] text-[#ded6cb]">
-                                {npc.claOuAfiliacao}
+                                {claExibida}
                               </span>
                             )}
                             {geracaoExibida && (

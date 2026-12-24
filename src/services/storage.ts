@@ -27,6 +27,20 @@ const STORAGE_KEY_AUTH = 'vampiro_dark_ages_auth_v1';
 const STORAGE_KEY_CONFIG = 'vampiro_dark_ages_config_v1';
 const STORAGE_KEY_CRONICA = 'vampiro_dark_ages_cronica_v1';
 
+// Evita que um GET imediato (ao voltar para o painel ou abrir Diablerie) sobrescreva um POST recém-disparado
+const salvamentosPendentes = new Set<Promise<void>>();
+const registrarSalvamentoPendente = (promessa: Promise<void>) => {
+  salvamentosPendentes.add(promessa);
+  promessa.finally(() => {
+    salvamentosPendentes.delete(promessa);
+  });
+  return promessa;
+};
+const aguardarSalvamentosPendentes = async () => {
+  if (salvamentosPendentes.size === 0) return;
+  await Promise.allSettled(Array.from(salvamentosPendentes));
+};
+
 // Limpeza imediata do cache legado de múltiplos usuários/contas demo no navegador
 try {
   localStorage.removeItem(STORAGE_KEY_USERS_LEGACY);
@@ -758,6 +772,7 @@ export const storageService = {
       return { cenarios: [] };
     }
     try {
+      await aguardarSalvamentosPendentes();
       const params = new URLSearchParams({
         usuarioId: usuarioAtual.id,
         role: usuarioAtual.role,
@@ -797,19 +812,22 @@ export const storageService = {
     };
     localStorage.setItem(STORAGE_KEY_CRONICA, JSON.stringify(limpo));
     if (!usuarioAtual || usuarioAtual.role !== 'mestre') return;
-    try {
-      await fetch('/api/cronica', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          usuarioId: usuarioAtual.id,
-          role: usuarioAtual.role,
-          dados: limpo,
-        }),
-      });
-    } catch {
-      // Offline: cache local já salvo
-    }
+    const req = (async () => {
+      try {
+        await fetch('/api/cronica', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            usuarioId: usuarioAtual.id,
+            role: usuarioAtual.role,
+            dados: limpo,
+          }),
+        });
+      } catch {
+        // Offline: cache local já salvo
+      }
+    })();
+    await registrarSalvamentoPendente(req);
   },
 
   async salvarJogadoresSessao(personagensSessaoIds: string[]): Promise<ConfiguracaoMesa> {
@@ -1181,6 +1199,7 @@ export const storageService = {
 
   async sincronizarPersonagensRemotos(user: User): Promise<Personagem[]> {
     try {
+      await aguardarSalvamentosPendentes();
       const res = await fetch(`/api/personagens?usuarioId=${user.id}&role=${user.role}&_t=${Date.now()}`, {
         cache: 'no-store',
         headers: {
@@ -1255,6 +1274,7 @@ export const storageService = {
 
   async carregarPersonagemRemoto(id: string, user: User): Promise<Personagem | null> {
     try {
+      await aguardarSalvamentosPendentes();
       const res = await fetch(
         `/api/personagens/${id}?usuarioId=${user.id}&role=${user.role}&_t=${Date.now()}`,
         {
@@ -1288,6 +1308,7 @@ export const storageService = {
 
   async carregarNpcsDiablerie(usuarioId: string): Promise<Personagem[]> {
     try {
+      await aguardarSalvamentosPendentes();
       const res = await fetch(
         `/api/npcs-diablerie?usuarioId=${encodeURIComponent(usuarioId)}&_t=${Date.now()}`,
         {
@@ -1421,15 +1442,18 @@ export const storageService = {
     }
 
     // Sincronizar com Cloudflare D1 em segundo plano
-    try {
-      await fetch('/api/personagens', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(atualizado),
-      });
-    } catch {
-      // Fica gravado no cache local se estiver offline
-    }
+    const req = (async () => {
+      try {
+        await fetch('/api/personagens', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(atualizado),
+        });
+      } catch {
+        // Fica gravado no cache local se estiver offline
+      }
+    })();
+    await registrarSalvamentoPendente(req);
   },
 
   criarNovoPersonagem(autor: User, tipo: 'jogador' | 'npc' = 'jogador'): Personagem {
