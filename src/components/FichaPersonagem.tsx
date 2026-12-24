@@ -13,6 +13,8 @@ import type {
   QualidadeDefeitoItem,
   HabilidadeSecundariaItem,
   ObservacaoCronica,
+  MetaDisciplinaAdquirida,
+  TrofeuDiablerie,
 } from '../types';
 import { Bolinhas } from './Bolinhas';
 import { QuadradosStatus } from './QuadradosStatus';
@@ -55,17 +57,20 @@ import {
   FileText,
   Skull,
   ShoppingBag,
+  Trophy,
 } from 'lucide-react';
 import {
   getCatalogoQualidadesDefeitos,
   type ModeloQualidadeDefeito,
 } from '../data/qualidadesDefeitos1E';
+import { type MetaDisciplinaInfo } from '../data/metaDisciplinas';
 import { ModalConfigAtalhosPersonagem } from './ModalConfigAtalhosPersonagem';
 import { ModalExtratoGastosMestre } from './ModalExtratoGastosMestre';
 import { ModalAddHabilidadeSecundaria } from './ModalAddHabilidadeSecundaria';
 import { ModalAtivarDiablerieMestre } from './ModalAtivarDiablerieMestre';
 import { ModalAbsorverDiablerieXP } from './ModalAbsorverDiablerieXP';
 import { ModalMorteFinalNoite } from './ModalMorteFinalNoite';
+import { ModalComprarMetaDisciplina } from './ModalComprarMetaDisciplina';
 import { CaveiraOssosX } from './CaveiraOssosX';
 import {
   aplicarReducaoGeracaoDiablerie,
@@ -177,6 +182,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
   const [antSelecionado, setAntSelecionado] = useState<string>('Aliados');
   const [antCustomNome, setAntCustomNome] = useState<string>('');
   const [antNivelInicial, setAntNivelInicial] = useState<number>(1);
+  const [modalMetaDisciplinaAberto, setModalMetaDisciplinaAberto] = useState(false);
 
   // Modal de Configuração de Atalhos do Card
   const [modalAtalhosAberto, setModalAtalhosAberto] = useState(false);
@@ -833,6 +839,103 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
     setDiscNivelInicial(1);
   };
 
+  const handleComprarMetaDisciplina = (
+    meta: MetaDisciplinaInfo,
+    custoXP: number,
+    isCompraGratuita: boolean
+  ) => {
+    if (!podeEditar) return;
+    if ((ficha.metaDisciplinas || []).some((m) => m.id === meta.id)) return;
+
+    const isCriacao = ficha.tipo !== 'npc' && ficha.criacao?.status === 'em_criacao';
+    if (isCriacao && !isMestre) {
+      setAvisoXP(
+        'Meta-Disciplinas nunca podem ser adquiridas durante a criação inicial da ficha. Finalize a ficha primeiro.'
+      );
+      setTimeout(() => setAvisoXP(null), 5000);
+      return;
+    }
+
+    const custoFinal = isCompraGratuita ? 0 : custoXP;
+    const xpDisponivel = ficha.xp?.atual || 0;
+    if (custoFinal > 0 && xpDisponivel < custoFinal) {
+      setAvisoXP(
+        `XP Insuficiente! "${meta.nome}" custa ${custoFinal} XP, mas você possui ${xpDisponivel} XP.`
+      );
+      setTimeout(() => setAvisoXP(null), 5000);
+      return;
+    }
+
+    const estadoAnterior = JSON.parse(JSON.stringify(ficha));
+    const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const descricao = `Meta-Disciplina ${meta.nome}`;
+    const novoRegistro: MetaDisciplinaAdquirida = {
+      id: meta.id,
+      nome: meta.nome,
+      nomeIngles: meta.nomeIngles,
+      custoXP: custoFinal,
+      paradaOuAtivacao: meta.paradaOuAtivacao,
+      efeito: meta.efeito,
+      adquiridaEm: new Date().toISOString(),
+    };
+
+    const novaLinha =
+      custoFinal > 0
+        ? `- ${custoFinal} XP: ${descricao} às ${hora}`
+        : `★ ${descricao} concedida em Edição Livre às ${hora}`;
+
+    const atualizada: Personagem = {
+      ...ficha,
+      metaDisciplinas: [...(ficha.metaDisciplinas || []), novoRegistro],
+      xp: {
+        ...ficha.xp,
+        atual: Math.max(0, xpDisponivel - custoFinal),
+        totalGasto: (ficha.xp?.totalGasto || 0) + custoFinal,
+        historico: novaLinha + (ficha.xp?.historico ? '\n' + ficha.xp.historico : ''),
+      },
+      updatedAt: new Date().toISOString(),
+    };
+
+    setFicha(atualizada);
+    setHasChanges(true);
+
+    if (custoFinal > 0) {
+      setHistoricoTransacoesXP((prev) => [
+        {
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 4),
+          descricao,
+          custoXP: custoFinal,
+          estadoAnterior,
+        },
+        ...prev,
+      ]);
+      storageService.registrarLogAlteracao({
+        personagemId: ficha.id,
+        personagemNome: ficha.nome,
+        jogadorNome: ficha.jogador || usuarioAtual.nome,
+        tipo: 'xp',
+        descricao: `Gasto de XP: ${descricao} (-${custoFinal} XP)`,
+        detalhes: `XP Restante: ${xpDisponivel - custoFinal}`,
+      });
+    }
+
+    setSucessoXP(
+      custoFinal > 0
+        ? `✨ Meta-Disciplina "${meta.nome}" adquirida (-${custoFinal} XP)!`
+        : `✨ Meta-Disciplina "${meta.nome}" adicionada à ficha!`
+    );
+    setTimeout(() => setSucessoXP(null), 4000);
+    setModalMetaDisciplinaAberto(false);
+  };
+
+  const handleRemoverMetaDisciplina = (metaId: string) => {
+    if (!podeEditar || (!modoEdicaoLivre && !isMestre)) return;
+    updateFicha((prev) => ({
+      ...prev,
+      metaDisciplinas: (prev.metaDisciplinas || []).filter((m) => m.id !== metaId),
+    }));
+  };
+
   const handleRemoverDisciplina = (id: string) => {
     updateFicha((prev) => ({
       ...prev,
@@ -1140,15 +1243,30 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
   const executarEncerramentoDiablerie = () => {
     if (!podeEditar || !ficha.diablerieAtiva) return;
     const autorTexto = isMestre ? `Mestre ${usuarioAtual.nome}` : usuarioAtual.nome;
-    const alvoNome = ficha.diablerieAtiva.alvoNome;
+    const diab = ficha.diablerieAtiva;
+    const alvoNome = diab.alvoNome;
 
     const agora = new Date();
     const hora = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     const linhaLog = `☀️ Fim da Noite de Diablerie (${alvoNome}) às ${hora} por ${autorTexto}`;
 
+    const novoTrofeu: TrofeuDiablerie = {
+      id: 'trf_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      alvoId: diab.alvoId,
+      alvoNome: diab.alvoNome,
+      alvoCla: diab.alvoCla,
+      alvoGeracao: diab.alvoGeracao,
+      dataConsumo: diab.ativadaEm || agora.toISOString(),
+      dataFinalizacao: agora.toISOString(),
+      reduziuGeracao: diab.reduziuGeracao,
+      geracaoAntes: diab.geracaoAnterior,
+      geracaoDepois: ficha.geracao,
+    };
+
     const atualizada: Personagem = {
       ...ficha,
       diablerieAtiva: undefined,
+      trofeusDiablerie: [novoTrofeu, ...(ficha.trofeusDiablerie || [])],
       xp: {
         ...ficha.xp,
         historico: linhaLog + (ficha.xp?.historico ? '\n' + ficha.xp.historico : ''),
@@ -1161,7 +1279,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
     setHasChanges(false);
     setModalMorteFinalAberto(false);
     setModalAbsorverDiablerieAberto(false);
-    setSucessoXP('☀️ Noite de Diablerie encerrada. Os traços permanentes comprados com XP foram preservados.');
+    setSucessoXP(`🏆 Diablerie finalizada! Troféu de "${alvoNome}" registrado na ficha e no card da conta.`);
     setTimeout(() => setSucessoXP(null), 5000);
 
     storageService.registrarLogAlteracao({
@@ -1169,7 +1287,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
       personagemNome: atualizada.nome,
       jogadorNome: atualizada.jogador || usuarioAtual.nome,
       tipo: 'geral',
-      descricao: `Noite de Diablerie encerrada para ${atualizada.nome} (Alvo: ${alvoNome})`,
+      descricao: `Noite de Diablerie encerrada para ${atualizada.nome} (Alvo: ${alvoNome}) — Troféu registrado`,
       detalhes: `Encerrado por ${autorTexto}`,
     });
   };
@@ -1181,20 +1299,45 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
         `${ficha.jogador || ''} ${ficha.conceito || ''}`.toLowerCase().includes('diablerie'))
   );
 
-  const handleToggleDisponivelDiablerie = () => {
+  const handleToggleDisponivelDiablerie = async () => {
     if (!isMestre || ficha.tipo !== 'npc') return;
     const novoStatus = !isDisponivelParaDiablerie;
+    const agoraIso = new Date().toISOString();
     const atualizada: Personagem = {
       ...ficha,
       disponivelDiablerie: novoStatus,
-      updatedAt: new Date().toISOString(),
+      updatedAt: agoraIso,
     };
     setFicha(atualizada);
-    onSalvar(atualizada);
     setHasChanges(false);
+    await storageService.salvarPersonagem(atualizada);
+
+    try {
+      const cronicaAtual = storageService.getDadosCronicaMestre();
+      let alterouCronica = false;
+      const cenariosAtualizados = (cronicaAtual.cenarios || []).map((cen) => ({
+        ...cen,
+        npcs: (cen.npcs || []).map((npc) => {
+          if (npc.personagemId === atualizada.id) {
+            alterouCronica = true;
+            return { ...npc, disponivelDiablerie: novoStatus, atualizadoEm: agoraIso };
+          }
+          return npc;
+        }),
+      }));
+      if (alterouCronica) {
+        await storageService.salvarCronicaMestre(
+          { ...cronicaAtual, cenarios: cenariosAtualizados },
+          usuarioAtual
+        );
+      }
+    } catch {
+      // Ignora se offline
+    }
+
     setSucessoXP(
       novoStatus
-        ? `🩸 "${atualizada.nome}" liberado para seleção de Diablerie pelos jogadores.`
+        ? `🩸 "${atualizada.nome}" liberado como vítima de Diablerie para os jogadores.`
         : `🔒 "${atualizada.nome}" removido da seleção de Diablerie dos jogadores.`
     );
     setTimeout(() => setSucessoXP(null), 4000);
@@ -2501,15 +2644,15 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                 )
               )}
 
-              {/* Controle Exclusivo do Mestre em NPCs: Liberar/Ocultar como Alvo para Diablerie dos jogadores */}
+              {/* Controle Exclusivo do Mestre em NPCs: Liberar/Ocultar como Vítima para Diablerie dos jogadores */}
               {usuarioAtual.role === 'mestre' && isNpc && (
                 <button
                   type="button"
                   onClick={handleToggleDisponivelDiablerie}
                   title={
                     isDisponivelParaDiablerie
-                      ? 'NPC visível para os jogadores ativarem Diablerie. Clique para ocultar.'
-                      : 'Clique para liberar este NPC na lista de Diablerie dos jogadores.'
+                      ? 'NPC visível na lista de alvos de Diablerie para os jogadores escolherem como vítima. Clique para ocultar.'
+                      : 'Clique para liberar este NPC na lista de alvos de Diablerie dos jogadores.'
                   }
                   className={`px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all border ${
                     isDisponivelParaDiablerie
@@ -2517,7 +2660,9 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                       : 'bg-[#1a1014] text-[#a89f91] border-[#3b181b] hover:border-purple-600 hover:text-purple-200'
                   }`}
                 >
-                  <span>🩸 {isDisponivelParaDiablerie ? 'Alvo Diablerie (Ativo)' : 'Liberar p/ Diablerie'}</span>
+                  <span>
+                    🩸 {isDisponivelParaDiablerie ? 'Vítima Diablerie: Liberada' : 'Liberar p/ Diablerie (Vítima)'}
+                  </span>
                 </button>
               )}
 
@@ -2527,7 +2672,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   <button
                     type="button"
                     onClick={handleEncerrarDiablerie}
-                    title="Encerrar Noite de Diablerie (remove bônus temporários e mantém compras de XP)"
+                    title="Encerrar Noite de Diablerie (remove bônus temporários e registra troféu permanente)"
                     className="px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider text-purple-200 bg-purple-950 hover:bg-purple-900 border border-purple-500 flex items-center gap-1.5 cursor-pointer transition-all shadow-[0_0_10px_rgba(168,85,247,0.35)]"
                   >
                     <Skull className="w-3.5 h-3.5 text-purple-300" />
@@ -2537,11 +2682,11 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   <button
                     type="button"
                     onClick={() => setModalDiablerieMestreAberto(true)}
-                    title="Ativar Noite de Diablerie nesta ficha"
+                    title="Consumir outro Cainita em Noite de Diablerie nesta ficha"
                     className="px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider text-purple-200 bg-[#23102b] hover:bg-purple-900 border border-purple-700/80 flex items-center gap-1.5 cursor-pointer transition-all shadow-sm"
                   >
                     <Skull className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Diablerie</span>
+                    <span>Fazer Diablerie</span>
                   </button>
                 )
               )}
@@ -3666,6 +3811,132 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {/* META-DISCIPLINAS (PODERES COMBINADOS) */}
+                <div className="mt-6 bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#3b181b] pb-2">
+                    <div>
+                      <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                        Meta-Disciplinas (Poderes Combinados)
+                      </h4>
+                      <p className="text-[11px] text-[#8e8273]">
+                        Adquiridas exclusivamente com XP após a criação inicial pela regra (Soma dos níveis × 3 XP).
+                      </p>
+                    </div>
+                    {podeEditar && (
+                      <button
+                        type="button"
+                        onClick={() => setModalMetaDisciplinaAberto(true)}
+                        className="px-3 py-1.5 text-xs font-gothic font-bold uppercase tracking-wider bg-[#241318] hover:bg-[#381c24] border border-amber-700/70 hover:border-[#d4af37] text-[#d4af37] hover:text-white rounded-xs flex items-center gap-1.5 cursor-pointer transition-colors self-start sm:self-auto"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Adquirir Meta-Disciplina</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {!ficha.metaDisciplinas || ficha.metaDisciplinas.length === 0 ? (
+                    <p className="text-xs text-[#706456] italic">
+                      Nenhuma Meta-Disciplina adquirida ainda. Clique em &ldquo;Adquirir Meta-Disciplina&rdquo; para verificar quais técnicas o personagem já atende os pré-requisitos.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {ficha.metaDisciplinas.map((meta) => (
+                        <div
+                          key={meta.id}
+                          className="bg-[#181014] border border-amber-800/60 rounded-xs p-3 space-y-1.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="text-xs sm:text-sm font-gothic font-bold text-[#d4af37] block">
+                                {meta.nome}
+                              </span>
+                              {meta.nomeIngles && (
+                                <span className="text-[10px] font-serif italic text-[#8e8273]">
+                                  {meta.nomeIngles}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="px-1.5 py-0.5 rounded-xs bg-amber-950/70 border border-amber-700/70 text-[10px] font-mono font-bold text-amber-200">
+                                {meta.custoXP > 0 ? `${meta.custoXP} XP` : 'Livre'}
+                              </span>
+                              {podeEditar && (modoEdicaoLivre || isMestre) && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoverMetaDisciplina(meta.id)}
+                                  className="text-[#8e8273] hover:text-red-400 p-0.5 cursor-pointer"
+                                  title="Remover Meta-Disciplina (Mestre / Edição Livre)"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          {meta.paradaOuAtivacao && (
+                            <div className="text-[10px] font-mono text-sky-300 bg-[#100a0d] border border-[#2d1217] rounded-xs px-2 py-0.5">
+                              Ativação: <strong className="text-white">{meta.paradaOuAtivacao}</strong>
+                            </div>
+                          )}
+                          {meta.efeito && (
+                            <p className="text-[11px] text-[#ded6cb] font-serif leading-relaxed">
+                              {meta.efeito}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* CARD TROFÉU DE DIABLERIE (Almas Consumidas após finalizar Diablerie) */}
+                {(ficha.trofeusDiablerie?.length || 0) > 0 && (
+                  <div className="mt-6 bg-gradient-to-b from-[#1a0912] to-[#12080d] p-4 rounded-sm border border-purple-700/70 space-y-3 shadow-[0_0_20px_rgba(126,34,206,0.18)]">
+                    <div className="flex items-center justify-between gap-2 border-b border-purple-900/60 pb-2">
+                      <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-amber-300 flex items-center gap-2">
+                        <Trophy className="w-4 h-4 text-[#d4af37]" />
+                        Troféus de Diablerie — Almas Consumidas
+                      </h4>
+                      <span className="px-2 py-0.5 rounded-xs bg-purple-950/90 border border-purple-600/80 text-[10px] font-mono font-bold text-purple-200">
+                        {ficha.trofeusDiablerie?.length} {(ficha.trofeusDiablerie?.length || 0) === 1 ? 'vítima' : 'vítimas'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {ficha.trofeusDiablerie?.map((trf) => (
+                        <div
+                          key={trf.id}
+                          className="bg-[#11070d] border border-red-900/70 rounded-xs p-3 flex items-start gap-3 shadow-inner"
+                        >
+                          <div className="p-2 rounded-xs bg-gradient-to-br from-[#3b0712] to-[#581c87] border border-purple-500/70 text-[#d4af37] shrink-0">
+                            <Trophy className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-xs sm:text-sm font-gothic font-black text-white uppercase tracking-wide">
+                                Diablerizou: {trf.alvoNome}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#c7bdb1] font-serif">
+                              {[trf.alvoCla || 'Sem Clã', trf.alvoGeracao].filter(Boolean).join(' • ')}
+                            </p>
+                            <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                              {trf.reduziuGeracao && trf.geracaoAntes && trf.geracaoDepois && (
+                                <span className="px-1.5 py-0.2 rounded-xs bg-amber-950/80 border border-amber-700/70 text-[10px] font-mono text-amber-200">
+                                  🩸 {trf.geracaoAntes} → {trf.geracaoDepois}
+                                </span>
+                              )}
+                              <span className="text-[10px] text-[#8e8273]">
+                                Finalizada em {new Date(trf.dataFinalizacao || trf.dataConsumo).toLocaleDateString('pt-BR')}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* SEÇÃO DE QUALIDADES E DEFEITOS */}
@@ -6623,6 +6894,17 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
           alvoGeracao={ficha.diablerieAtiva.alvoGeracao}
           onCancelar={() => setModalMorteFinalAberto(false)}
           onConfirmarEncerramento={executarEncerramentoDiablerie}
+        />
+      )}
+
+      {/* Modal de Compra de Meta-Disciplinas */}
+      {modalMetaDisciplinaAberto && (
+        <ModalComprarMetaDisciplina
+          ficha={ficha}
+          isMestre={isMestre}
+          modoEdicaoLivre={modoEdicaoLivre}
+          onComprar={handleComprarMetaDisciplina}
+          onFechar={() => setModalMetaDisciplinaAberto(false)}
         />
       )}
     </div>

@@ -29,12 +29,14 @@ interface ModalGeradorNpcProps {
   usuarioAtual: User;
   onFechar: () => void;
   onNpcCriado: (npc: Personagem) => void;
+  padraoDisponivelDiablerie?: boolean;
 }
 
 export const ModalGeradorNpc: React.FC<ModalGeradorNpcProps> = ({
   usuarioAtual,
   onFechar,
   onNpcCriado,
+  padraoDisponivelDiablerie = false,
 }) => {
   const [req, setReq] = useState<RequisitosGeradorNpc>({
     geracaoNum: 8,
@@ -52,23 +54,34 @@ export const ModalGeradorNpc: React.FC<ModalGeradorNpcProps> = ({
 
   const [previa, setPrevia] = useState<Personagem | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [liberarParaDiablerie, setLiberarParaDiablerie] = useState<boolean>(
+    padraoDisponivelDiablerie
+  );
 
   const patamarAtual = PATAMARES_GERACAO_1E[req.geracaoNum] || PATAMARES_GERACAO_1E[8];
   const isModoDiablerie = req.arquetipo === 'npc_diablerie';
+  const targetDiablerieAtivo = isModoDiablerie || liberarParaDiablerie;
 
   const handleGerarPrevia = () => {
     const armasCat = storageService.getCatalogoArmas();
     const armadurasCat = storageService.getCatalogoArmaduras();
-    const npc = gerarNpcElaborado1E(req, usuarioAtual, armasCat, armadurasCat);
-    setPrevia(npc);
+    const npcBase = gerarNpcElaborado1E(req, usuarioAtual, armasCat, armadurasCat);
+    setPrevia({
+      ...npcBase,
+      disponivelDiablerie: targetDiablerieAtivo,
+    });
   };
 
   const handleConfirmarESalvar = async () => {
     if (!previa) return;
     setSalvando(true);
     try {
-      await storageService.salvarPersonagem(previa);
-      onNpcCriado(previa);
+      const npcFinal: Personagem = {
+        ...previa,
+        disponivelDiablerie: targetDiablerieAtivo,
+      };
+      await storageService.salvarPersonagem(npcFinal);
+      onNpcCriado(npcFinal);
     } finally {
       setSalvando(false);
     }
@@ -219,6 +232,7 @@ export const ModalGeradorNpc: React.FC<ModalGeradorNpcProps> = ({
                       onChange={(e) => {
                         const novoArq = e.target.value as ArquetipoNpc;
                         if (novoArq === 'npc_diablerie') {
+                          setLiberarParaDiablerie(true);
                           setReq({
                             ...req,
                             arquetipo: novoArq,
@@ -400,6 +414,22 @@ export const ModalGeradorNpc: React.FC<ModalGeradorNpcProps> = ({
                       className="accent-[#8b0000] w-4 h-4 cursor-pointer"
                     />
                     <span>Incluir Disciplinas fora de Clã (Anciões / Matusaléns)</span>
+                  </label>
+                </div>
+
+                {/* Toggle direto de Diablerie (disponível para qualquer arquétipo gerado) */}
+                <div className="pt-2 border-t border-[#2d1217]">
+                  <label className="inline-flex items-center gap-2.5 text-xs text-purple-200 bg-purple-950/30 border border-purple-700/60 hover:border-purple-500 px-3 py-2 rounded-xs cursor-pointer select-none w-full">
+                    <input
+                      type="checkbox"
+                      disabled={isModoDiablerie}
+                      checked={targetDiablerieAtivo}
+                      onChange={(e) => setLiberarParaDiablerie(e.target.checked)}
+                      className="accent-purple-600 w-4 h-4 cursor-pointer disabled:opacity-70"
+                    />
+                    <span>
+                      <strong>🩸 Liberar este NPC como alvo de Diablerie</strong> — os jogadores poderão visualizá-lo e escolhê-lo na lista de Diablerie.
+                    </span>
                   </label>
                 </div>
               </div>

@@ -6,6 +6,7 @@ import {
   Church,
   Crown,
   Dices,
+  Droplets,
   HeartPulse,
   Home,
   Loader2,
@@ -871,6 +872,8 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
             'personalidade',
             'objetivoOuSegredo',
             'anotacoesCombate',
+            'geracao',
+            'disciplinasCronica',
           ]
         : []
     )
@@ -1002,14 +1005,26 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
     }
     editadosRef.current.add('nome');
     editadosRef.current.add('claOuAfiliacao');
+    editadosRef.current.add('geracao');
+    editadosRef.current.add('disciplinasCronica');
+    const resumoDisc = (encontrado.disciplinas || [])
+      .filter((d) => (d.nivel || 0) > 0)
+      .map((d) => `${d.nome} ${d.nivel}`)
+      .join(', ');
     setForm((prev) => ({
       ...prev,
       personagemId,
       nome: encontrado.nome || prev.nome,
       claOuAfiliacao: encontrado.cla || prev.claOuAfiliacao,
+      geracao: encontrado.geracao || prev.geracao || '12ª Geração',
+      disciplinasCronica: resumoDisc || prev.disciplinasCronica || '',
       tituloOuFuncao: encontrado.conceito || prev.tituloOuFuncao,
       tipo: encontrado.tipo === 'npc' ? 'cainita' : prev.tipo,
       foto: prev.foto || encontrado.foto || '',
+      disponivelDiablerie: encontrado.morteFinalDiablerie
+        ? false
+        : encontrado.disponivelDiablerie ?? prev.disponivelDiablerie ?? false,
+      morteFinalDiablerie: encontrado.morteFinalDiablerie,
     }));
   };
 
@@ -1024,6 +1039,9 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
       nome: form.nome.trim(),
       tituloOuFuncao: (form.tituloOuFuncao || '').trim(),
       claOuAfiliacao: (form.claOuAfiliacao || '').trim(),
+      geracao: (form.geracao || '').trim(),
+      disciplinasCronica: (form.disciplinasCronica || '').trim(),
+      disponivelDiablerie: form.morteFinalDiablerie ? false : Boolean(form.disponivelDiablerie),
       aparencia: (form.aparencia || '').trim(),
       personalidade: (form.personalidade || '').trim(),
       objetivoOuSegredo: (form.objetivoOuSegredo || '').trim(),
@@ -1342,6 +1360,91 @@ export const ModalNpcCronica: React.FC<ModalNpcProps> = ({
               }
               className="w-full bg-[#180f14] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
             />
+          </div>
+
+          {/* Dados Cainitas & Disponibilidade para Diablerie */}
+          <div className="bg-[#180d14] border border-purple-800/50 rounded-xs p-3 space-y-3">
+            {(form.tipo === 'cainita' ||
+              form.disponivelDiablerie ||
+              Boolean(form.geracao) ||
+              Boolean(form.disciplinasCronica)) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] text-purple-200 mb-1 font-semibold uppercase">
+                    Geração (1ª Edição)
+                  </label>
+                  <select
+                    value={form.geracao || '12ª Geração'}
+                    onChange={(e) => atualizarCampoManual('geracao', e.target.value)}
+                    className="w-full bg-[#120a0e] border border-[#3b181b] focus:border-[#d4af37] px-2.5 py-1.5 text-xs text-white rounded-xs focus:outline-none"
+                  >
+                    {[
+                      '13ª Geração',
+                      '12ª Geração',
+                      '11ª Geração',
+                      '10ª Geração',
+                      '9ª Geração',
+                      '8ª Geração',
+                      '7ª Geração',
+                      '6ª Geração',
+                      '5ª Geração',
+                      '4ª Geração',
+                      '3ª Geração',
+                    ].map((g) => (
+                      <option key={g} value={g}>
+                        {g}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] text-purple-200 mb-1 font-semibold uppercase">
+                    Disciplinas do NPC (Opcional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Potência 3, Dominação 2, Auspícios 1"
+                    value={form.disciplinasCronica || ''}
+                    onChange={(e) =>
+                      atualizarCampoManual('disciplinasCronica', e.target.value)
+                    }
+                    className="w-full bg-[#120a0e] border border-[#3b181b] focus:border-[#d4af37] px-3 py-1.5 text-xs text-white rounded-xs focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+
+            {form.morteFinalDiablerie ? (
+              <div className="bg-red-950/60 border border-red-700/70 rounded-xs px-3 py-2 text-xs text-red-200 flex items-center gap-2 font-semibold">
+                <Skull className="w-4 h-4 text-red-400 shrink-0" />
+                <span>
+                  ☠️ Morte Eterna — Diablerizado por {form.morteFinalDiablerie.diableristaNome}
+                </span>
+              </div>
+            ) : (
+              <label className="inline-flex items-center gap-2.5 text-xs text-purple-100 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.disponivelDiablerie)}
+                  onChange={(e) => {
+                    const marcado = e.target.checked;
+                    setForm((prev) => ({
+                      ...prev,
+                      disponivelDiablerie: marcado,
+                      geracao: prev.geracao || (marcado ? '12ª Geração' : ''),
+                    }));
+                  }}
+                  className="accent-purple-600 w-4 h-4 cursor-pointer"
+                />
+                <span className="flex items-center gap-1.5">
+                  <Droplets className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                  <span>
+                    <strong>Liberar este NPC como alvo de Diablerie</strong> (aparecerá para os jogadores escolherem)
+                  </span>
+                </span>
+              </label>
+            )}
           </div>
         </div>
 

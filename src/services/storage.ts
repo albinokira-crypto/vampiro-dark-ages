@@ -476,6 +476,14 @@ export function normalizarPersonagem(p: Personagem): Personagem {
     delete copia.morteFinalDiablerie;
   }
 
+  if (!Array.isArray(copia.metaDisciplinas)) {
+    copia.metaDisciplinas = [];
+  }
+
+  if (!Array.isArray(copia.trofeusDiablerie)) {
+    copia.trofeusDiablerie = [];
+  }
+
   // Garantir integridade das Observações da Crônica
   if (Array.isArray(copia.observacoes)) {
     copia.observacoes = copia.observacoes

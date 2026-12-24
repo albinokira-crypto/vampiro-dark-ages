@@ -1,6 +1,6 @@
 {
-    "version":  "v1.43.0",
-    "versionCode":  1430,
-    "updatedAt":  "2026-12-19T03:08:00.000Z",
-    "changelog":  "feat(cronica): adiciona sugestões automáticas de nomes e breves histórias contextuais para cenários, estruturas (adaptadas ao cenário e estado) e NPCs"
+    "version":  "v1.44.0",
+    "versionCode":  1440,
+    "updatedAt":  "2026-12-24T04:40:00.000Z",
+    "changelog":  "feat(meta-disciplinas+diablerie): adiciona sistema de Meta-Disciplinas para jogadores (custo XP oficial 1E), libera NPCs da Crônica (rápidos e vinculados) como alvos de Diablerie com sincronização bidirecional e adiciona card Troféu de Diablerie na conta e ficha do personagem"
 }

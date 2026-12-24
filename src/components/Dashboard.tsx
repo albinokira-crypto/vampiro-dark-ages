@@ -17,6 +17,7 @@ import {
   Award,
   Users,
   Compass,
+  Trophy,
 } from 'lucide-react';
 import { FotoPersonagem } from './FotoPersonagem';
 import { CaveiraOssosX } from './CaveiraOssosX';
@@ -462,6 +463,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
           onVoltar={() => setAbaPrincipal('fichas')}
           onAbrirFicha={onAbrirFicha}
           onNpcGeradoGlobal={(npc) => setPersonagens((prev) => [npc, ...prev])}
+          onAtualizarPersonagemGlobal={(personagemAtualizado) =>
+            setPersonagens((prev) =>
+              prev.map((item) =>
+                item.id === personagemAtualizado.id ? personagemAtualizado : item
+              )
+            )
+          }
         />
       ) : (
         <>
@@ -929,6 +937,37 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           </div>
                         </div>
                       </div>
+
+                      {/* Card Troféu de Diablerie na conta do jogador e visão do Mestre */}
+                      {(p.trofeusDiablerie?.length || 0) > 0 &&
+                        (usuarioAtual.role === 'mestre' || p.usuarioId === usuarioAtual.id) && (
+                          <div className="bg-gradient-to-r from-[#1d0a14] via-[#15080f] to-[#1d0a14] border border-purple-700/70 rounded-xs p-2.5 space-y-1.5 shadow-inner">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-gothic font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                                <Trophy className="w-3.5 h-3.5 text-[#d4af37] shrink-0" />
+                                <span>Troféu de Diablerie</span>
+                              </span>
+                              <span className="text-[9px] font-mono text-purple-200 bg-purple-950/80 border border-purple-700/70 px-1.5 py-0.2 rounded-xs">
+                                {p.trofeusDiablerie?.length}
+                              </span>
+                            </div>
+                            <div className="space-y-1">
+                              {p.trofeusDiablerie?.map((trf) => (
+                                <div
+                                  key={trf.id}
+                                  className="text-[11px] bg-black/45 border border-red-950/80 rounded-xs px-2 py-1 flex items-center justify-between gap-2"
+                                >
+                                  <span className="font-bold text-white truncate">
+                                    Diablerizou: <span className="text-amber-300">{trf.alvoNome}</span>
+                                  </span>
+                                  <span className="text-[9px] font-mono text-purple-200 shrink-0">
+                                    {[trf.alvoCla, trf.alvoGeracao].filter(Boolean).join(' • ')}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                     </div>
 
                     {/* Rodapé do Card com Ações */}

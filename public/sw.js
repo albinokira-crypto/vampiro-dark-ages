@@ -1,5 +1,5 @@
-// Vampiro: A Idade das Trevas — Service Worker v1430
-const CACHE_NAME = 'vampiro-dark-ages-v1430';
+// Vampiro: A Idade das Trevas — Service Worker v1440
+const CACHE_NAME = 'vampiro-dark-ages-v1440';
 
 const STATIC_ASSETS = [
   '/favicon.png',

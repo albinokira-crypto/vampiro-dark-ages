@@ -259,6 +259,8 @@ export interface NpcCronica {
   tituloOuFuncao?: string;
   tipo: TipoNpcCronica;
   claOuAfiliacao?: string;
+  geracao?: string;
+  disciplinasCronica?: string;
   estruturaId?: string;
   status: StatusNpcCronica;
   aparencia?: string;
@@ -267,6 +269,8 @@ export interface NpcCronica {
   anotacoesCombate?: string;
   foto?: string;
   personagemId?: string;
+  disponivelDiablerie?: boolean;
+  morteFinalDiablerie?: MorteFinalDiablerie | null;
   criadoEm: string;
   atualizadoEm: string;
 }
@@ -430,6 +434,29 @@ export interface DiablerieAtiva {
   disciplinas: { nome: string; nivel: number }[];
 }
 
+export interface MetaDisciplinaAdquirida {
+  id: string;
+  nome: string;
+  nomeIngles?: string;
+  custoXP: number;
+  paradaOuAtivacao?: string;
+  efeito?: string;
+  adquiridaEm: string;
+}
+
+export interface TrofeuDiablerie {
+  id: string;
+  alvoId?: string;
+  alvoNome: string;
+  alvoCla?: string;
+  alvoGeracao?: string;
+  dataConsumo: string;
+  dataFinalizacao: string;
+  reduziuGeracao?: boolean;
+  geracaoAntes?: string;
+  geracaoDepois?: string;
+}
+
 export interface MorteFinalDiablerie {
   diableristaId: string;
   diableristaNome: string;
@@ -529,6 +556,7 @@ export interface Personagem {
 
   // Vantagens
   disciplinas: ItemSimplesNivel[];
+  metaDisciplinas?: MetaDisciplinaAdquirida[];
   antecedentes: ItemSimplesNivel[];
   qualidadesDefeitos?: QualidadeDefeitoItem[];
   habilidadesSecundarias?: HabilidadeSecundariaItem[];
@@ -563,6 +591,8 @@ export interface Personagem {
   morteFinalDiablerie?: MorteFinalDiablerie | null;
   // Marcação permanente de que o Cainita já cometeu Diablerie (exibe borda negra na foto, salvo se tiver Diablerie Oculta)
   almaManchadaDiablerie?: boolean;
+  // Troféus permanentes registrados ao finalizar uma Noite de Diablerie
+  trofeusDiablerie?: TrofeuDiablerie[];
 
   // SEÇÃO 2: EXPERIÊNCIA, COMBATE E LAÇOS
   xp: {

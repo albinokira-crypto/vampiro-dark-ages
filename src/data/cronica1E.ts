@@ -247,6 +247,8 @@ export function criarNpcCronicaBase(parcial: Partial<NpcCronica> = {}): NpcCroni
     tituloOuFuncao: parcial.tituloOuFuncao || '',
     tipo: parcial.tipo || 'mortal',
     claOuAfiliacao: parcial.claOuAfiliacao || '',
+    geracao: parcial.geracao || '',
+    disciplinasCronica: parcial.disciplinasCronica || '',
     estruturaId: parcial.estruturaId || '',
     status: parcial.status || 'ativo',
     aparencia: parcial.aparencia || '',
@@ -255,6 +257,8 @@ export function criarNpcCronicaBase(parcial: Partial<NpcCronica> = {}): NpcCroni
     anotacoesCombate: parcial.anotacoesCombate || '',
     foto: parcial.foto || '',
     personagemId: parcial.personagemId || '',
+    disponivelDiablerie: Boolean(parcial.disponivelDiablerie),
+    morteFinalDiablerie: parcial.morteFinalDiablerie || undefined,
     criadoEm: parcial.criadoEm || agora,
     atualizadoEm: agora,
   };

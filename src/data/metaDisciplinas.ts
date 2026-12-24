@@ -1,3 +1,5 @@
+import type { ItemSimplesNivel } from '../types';
+
 export interface PrerequisitoMetaDisciplina {
   disciplina: string;
   nivel: number;
@@ -920,3 +922,74 @@ export const META_DISCIPLINAS: MetaDisciplinaInfo[] = [
     origem: 'Vampire: The Masquerade V5',
   },
 ];
+
+function normalizarNomeDiscMeta(txt: string): string {
+  return (txt || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function extrairAlternativasDisciplina(nomeReq: string): string[] {
+  const limpo = nomeReq
+    .replace(/\(ou\s+([^)]+)\)/gi, ' / $1 ')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return limpo
+    .split(/\s*(?:\/|\bou\b)\s*/i)
+    .map((p) => normalizarNomeDiscMeta(p))
+    .filter(Boolean);
+}
+
+export interface ResultadoPrerequisitoMeta {
+  requisito: PrerequisitoMetaDisciplina;
+  atendido: boolean;
+  nivelAtual: number;
+}
+
+export interface AvaliacaoMetaDisciplina {
+  elegivel: boolean;
+  custoXP: number;
+  detalhesRequisitos: ResultadoPrerequisitoMeta[];
+}
+
+/**
+ * Avalia se a ficha cumpre todos os pré-requisitos nas disciplinas permanentes
+ * para comprar a Meta-Disciplina pela regra (Soma dos níveis × 3 XP).
+ */
+export function avaliarCompraMetaDisciplina(
+  meta: MetaDisciplinaInfo,
+  disciplinasPermanentes: ItemSimplesNivel[]
+): AvaliacaoMetaDisciplina {
+  const custoXP = calcularCustoMetaDisciplinaXP(meta);
+  const detalhesRequisitos: ResultadoPrerequisitoMeta[] = meta.prerequisitos.map((req) => {
+    const alternativas = extrairAlternativasDisciplina(req.disciplina);
+    let maiorNivel = 0;
+
+    for (const disc of disciplinasPermanentes || []) {
+      const nomeFicha = normalizarNomeDiscMeta(disc.nome);
+      if (!nomeFicha) continue;
+      const bate = alternativas.some(
+        (alt) => nomeFicha === alt || nomeFicha.includes(alt) || alt.includes(nomeFicha)
+      );
+      if (bate) {
+        maiorNivel = Math.max(maiorNivel, Number(disc.nivel) || 0);
+      }
+    }
+
+    return {
+      requisito: req,
+      atendido: maiorNivel >= req.nivel,
+      nivelAtual: maiorNivel,
+    };
+  });
+
+  return {
+    elegivel: detalhesRequisitos.every((r) => r.atendido),
+    custoXP,
+    detalhesRequisitos,
+  };
+}

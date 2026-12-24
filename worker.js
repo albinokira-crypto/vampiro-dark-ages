@@ -481,6 +481,7 @@ export default {
         }
 
         // 8.0.5. LISTAR APENAS NPCs LIBERADOS PARA DIABLERIE (Sem vazar outros NPCs nem biografias secretas)
+        // Inclui NPCs de fichas completas E NPCs criados na aba Crônica (vinculados ou rápidos)
         if (url.pathname === '/api/npcs-diablerie' && request.method === 'GET') {
           const usuarioId = url.searchParams.get('usuarioId');
           if (!usuarioId) {
@@ -491,8 +492,27 @@ export default {
             return jsonResponse([]);
           }
 
+          const parsearDisciplinasCronica = (texto) => {
+            if (!texto || typeof texto !== 'string') return [];
+            return texto
+              .split(/[,;\n/]+/)
+              .map((parte) => parte.trim())
+              .filter(Boolean)
+              .map((parte, idx) => {
+                const match = parte.match(/^(.+?)\s*(\d+)\s*$/);
+                const nome = match ? match[1].trim() : parte;
+                const nivel = match ? Math.min(10, Math.max(1, Number(match[2]))) : 1;
+                return {
+                  id: `cronica_disc_${idx}_${nome.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+                  nome,
+                  nivel,
+                  editavelPorJogador: false,
+                };
+              });
+          };
+
           const { results } = await db.prepare('SELECT dados FROM personagens ORDER BY atualizadoEm DESC').all();
-          const npcsDiablerie = (results || [])
+          const todosPersonagens = (results || [])
             .map((r) => {
               try {
                 return JSON.parse(r.dados);
@@ -500,29 +520,116 @@ export default {
                 return null;
               }
             })
+            .filter(Boolean);
+
+          const mapaPersonagensPorId = new Map();
+          todosPersonagens.forEach((p) => {
+            if (p && p.id) mapaPersonagensPorId.set(p.id, p);
+          });
+
+          // Verifica também NPCs cadastrados na Crônica do Mestre
+          let cronicaDados = null;
+          try {
+            const cronicaRow = await db.prepare(
+              'SELECT dados FROM configuracao_mesa WHERE id = "cronica_mestre"'
+            ).first();
+            if (cronicaRow && cronicaRow.dados) {
+              cronicaDados = JSON.parse(cronicaRow.dados);
+            }
+          } catch {}
+
+          const cronicaNpcsPorPersonagemId = new Map();
+          const npcsRapidosCronica = [];
+          if (cronicaDados && Array.isArray(cronicaDados.cenarios)) {
+            cronicaDados.cenarios.forEach((cenario) => {
+              if (!cenario || !Array.isArray(cenario.npcs)) return;
+              cenario.npcs.forEach((npc) => {
+                if (!npc || npc.morteFinalDiablerie || npc.status === 'morto') return;
+                if (npc.personagemId) {
+                  if (npc.disponivelDiablerie === true) {
+                    cronicaNpcsPorPersonagemId.set(npc.personagemId, { cenario, npc });
+                  }
+                  return;
+                }
+                if (npc.disponivelDiablerie === true) {
+                  npcsRapidosCronica.push({ cenario, npc });
+                }
+              });
+            });
+          }
+
+          const idsEmitidos = new Set();
+          const formatarFichaNpcDiablerie = (p) => ({
+            id: p.id,
+            usuarioId: p.usuarioId,
+            usuarioNome: p.usuarioNome,
+            tipo: p.tipo || 'npc',
+            nome: p.nome,
+            jogador: p.jogador || '',
+            cla: p.cla || '',
+            geracao: p.geracao || '',
+            conceito: p.conceito || '',
+            foto: p.foto || '',
+            disponivelDiablerie: true,
+            atributos: p.atributos || {},
+            habilidades: p.habilidades || {},
+            disciplinas: Array.isArray(p.disciplinas) ? p.disciplinas : [],
+          });
+
+          const npcsDiablerie = todosPersonagens
             .filter((p) => {
-              if (!p || p.tipo !== 'npc') return false;
-              if (p.morteFinalDiablerie) return false;
+              if (!p || p.morteFinalDiablerie) return false;
+              if (cronicaNpcsPorPersonagemId.has(p.id) && p.disponivelDiablerie !== false) {
+                return true;
+              }
+              if (p.tipo !== 'npc') return false;
               if (p.disponivelDiablerie === false) return false;
               if (p.disponivelDiablerie === true) return true;
               const txt = `${p.jogador || ''} ${p.conceito || ''}`.toLowerCase();
               return txt.includes('diablerie');
             })
-            .map((p) => ({
-              id: p.id,
-              usuarioId: p.usuarioId,
-              usuarioNome: p.usuarioNome,
-              tipo: p.tipo,
-              nome: p.nome,
-              jogador: p.jogador || '',
-              cla: p.cla || '',
-              geracao: p.geracao || '',
-              conceito: p.conceito || '',
+            .map((p) => {
+              idsEmitidos.add(p.id);
+              return formatarFichaNpcDiablerie(p);
+            });
+
+          // Garante inclusão caso tenha sido marcado em Crônica mas ainda vinculado com flag indefinida
+          cronicaNpcsPorPersonagemId.forEach(({ cenario, npc }, pid) => {
+            if (idsEmitidos.has(pid)) return;
+            const ficha = mapaPersonagensPorId.get(pid);
+            if (!ficha || ficha.morteFinalDiablerie) return;
+            idsEmitidos.add(pid);
+            npcsDiablerie.push({
+              ...formatarFichaNpcDiablerie(ficha),
+              jogador: ficha.jogador || `Crônica — ${cenario.nome || 'Cenário'}`,
+              geracao: ficha.geracao || npc.geracao || '12ª Geração',
+            });
+          });
+
+          // Inclui NPCs rápidos criados diretamente na Crônica que não possuem ficha vinculada
+          npcsRapidosCronica.forEach(({ cenario, npc }) => {
+            const cenarioSlug = cenario.id || 'cenario';
+            npcsDiablerie.push({
+              id: `cronica_npc::${cenarioSlug}::${npc.id}`,
+              usuarioId: 'mestre',
+              usuarioNome: 'Mestre (Crônica)',
+              tipo: 'npc',
+              nome: npc.nome || 'Cainita da Crônica',
+              jogador: `Crônica — ${cenario.nome || 'Cenário'}`,
+              cla: npc.claOuAfiliacao || 'Caitiff',
+              geracao: npc.geracao || '12ª Geração',
+              conceito: npc.tituloOuFuncao || 'Cainita da Crônica',
+              foto: npc.foto || '',
               disponivelDiablerie: true,
-              atributos: p.atributos || {},
-              habilidades: p.habilidades || {},
-              disciplinas: Array.isArray(p.disciplinas) ? p.disciplinas : [],
-            }));
+              atributos: {
+                fisico: { forca: 2, destreza: 2, vigor: 2 },
+                social: { carisma: 2, manipulacao: 2, aparencia: 2 },
+                mental: { percepcao: 2, inteligencia: 2, raciocinio: 2 },
+              },
+              habilidades: {},
+              disciplinas: parsearDisciplinasCronica(npc.disciplinasCronica),
+            });
+          });
 
           return jsonResponse(npcsDiablerie);
         }
@@ -577,6 +684,91 @@ export default {
             return jsonResponse({ erro: 'Usuário não autenticado.' }, 403);
           }
 
+          const agoraIso = new Date().toISOString();
+          const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          const morteFinalDiablerie = {
+            diableristaId,
+            diableristaNome: diableristaNome || 'Cainita Desconhecido',
+            diableristaCla: diableristaCla || '',
+            data: agoraIso,
+          };
+
+          // Caso 1: Alvo é um NPC rápido cadastrado diretamente na aba Crônica
+          if (typeof alvoId === 'string' && alvoId.startsWith('cronica_npc::')) {
+            const partes = alvoId.split('::');
+            const cenarioAlvoId = partes[1] || '';
+            const npcCronicaId = partes[2] || '';
+            const cronicaRow = await db.prepare(
+              'SELECT dados FROM configuracao_mesa WHERE id = "cronica_mestre"'
+            ).first();
+            if (!cronicaRow || !cronicaRow.dados) {
+              return jsonResponse({ erro: 'Crônica não encontrada.' }, 404);
+            }
+
+            let cronicaDados = null;
+            try { cronicaDados = JSON.parse(cronicaRow.dados); } catch {}
+            if (!cronicaDados || !Array.isArray(cronicaDados.cenarios)) {
+              return jsonResponse({ erro: 'Dados da Crônica inválidos.' }, 500);
+            }
+
+            let npcEncontrado = null;
+            let cenarioNomeAlvo = 'Crônica';
+            cronicaDados.cenarios = cronicaDados.cenarios.map((cen) => {
+              if (!cen || !Array.isArray(cen.npcs)) return cen;
+              if (cenarioAlvoId && cen.id !== cenarioAlvoId) {
+                const existeEmOutro = cen.npcs.some((n) => n.id === npcCronicaId);
+                if (!existeEmOutro) return cen;
+              }
+              return {
+                ...cen,
+                npcs: cen.npcs.map((n) => {
+                  if (n.id === npcCronicaId) {
+                    npcEncontrado = n;
+                    cenarioNomeAlvo = cen.nome || 'Crônica';
+                    if (n.morteFinalDiablerie) return n;
+                    return {
+                      ...n,
+                      status: 'morto',
+                      disponivelDiablerie: false,
+                      morteFinalDiablerie,
+                      atualizadoEm: agoraIso,
+                    };
+                  }
+                  return n;
+                }),
+              };
+            });
+
+            if (!npcEncontrado) {
+              return jsonResponse({ erro: 'NPC da Crônica não encontrado.' }, 404);
+            }
+            if (npcEncontrado.morteFinalDiablerie) {
+              return jsonResponse(
+                { erro: `Este cainita já sofreu a Morte Eterna por Diablerie (${npcEncontrado.morteFinalDiablerie.diableristaNome}).` },
+                409
+              );
+            }
+
+            await db.prepare(
+              'UPDATE configuracao_mesa SET dados = ?, atualizadoEm = datetime("now") WHERE id = "cronica_mestre"'
+            ).bind(JSON.stringify(cronicaDados)).run();
+
+            await db.prepare(`
+              INSERT INTO logs_alteracoes (id, personagemId, personagemNome, jogadorNome, tipo, descricao, detalhes, criadoEm)
+              VALUES (?, ?, ?, ?, 'geral', ?, ?, datetime("now"))
+            `).bind(
+              'log_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+              alvoId,
+              npcEncontrado.nome || 'Vítima',
+              cenarioNomeAlvo,
+              `☠️ MORTE ETERNA (DIABLERIE): "${npcEncontrado.nome}" foi diablerizado por "${morteFinalDiablerie.diableristaNome}"`,
+              `Execução registrada por ${usuarioValido.nome}`
+            ).run();
+
+            return jsonResponse({ success: true, morteFinalDiablerie });
+          }
+
+          // Caso 2: Alvo possui ficha completa na tabela personagens
           const alvoRow = await db.prepare('SELECT id, nome, jogador, cla, geracao, foto, dados FROM personagens WHERE id = ?').bind(alvoId).first();
           if (!alvoRow || !alvoRow.dados) {
             return jsonResponse({ erro: 'Ficha do alvo não encontrada.' }, 404);
@@ -594,15 +786,6 @@ export default {
               409
             );
           }
-
-          const agoraIso = new Date().toISOString();
-          const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-          const morteFinalDiablerie = {
-            diableristaId,
-            diableristaNome: diableristaNome || 'Cainita Desconhecido',
-            diableristaCla: diableristaCla || '',
-            data: agoraIso,
-          };
 
           const linhaAlvo = `☠️ MORTE ETERNA: Diablerizado por ${morteFinalDiablerie.diableristaNome} às ${hora}.`;
           const alvoAtualizado = {
@@ -622,6 +805,43 @@ export default {
             SET dados = ?, atualizadoEm = datetime("now")
             WHERE id = ?
           `).bind(JSON.stringify(alvoAtualizado), alvoId).run();
+
+          // Sincroniza eventual NPC da Crônica vinculado a esta ficha
+          try {
+            const cronicaRow = await db.prepare(
+              'SELECT dados FROM configuracao_mesa WHERE id = "cronica_mestre"'
+            ).first();
+            if (cronicaRow && cronicaRow.dados) {
+              const cronicaDados = JSON.parse(cronicaRow.dados);
+              let cronicaAlterada = false;
+              if (Array.isArray(cronicaDados?.cenarios)) {
+                cronicaDados.cenarios = cronicaDados.cenarios.map((cen) => {
+                  if (!cen || !Array.isArray(cen.npcs)) return cen;
+                  let cenAlterado = false;
+                  const npcsAtualizados = cen.npcs.map((n) => {
+                    if (n.personagemId === alvoId) {
+                      cenAlterado = true;
+                      cronicaAlterada = true;
+                      return {
+                        ...n,
+                        status: 'morto',
+                        disponivelDiablerie: false,
+                        morteFinalDiablerie,
+                        atualizadoEm: agoraIso,
+                      };
+                    }
+                    return n;
+                  });
+                  return cenAlterado ? { ...cen, npcs: npcsAtualizados } : cen;
+                });
+                if (cronicaAlterada) {
+                  await db.prepare(
+                    'UPDATE configuracao_mesa SET dados = ?, atualizadoEm = datetime("now") WHERE id = "cronica_mestre"'
+                  ).bind(JSON.stringify(cronicaDados)).run();
+                }
+              }
+            }
+          } catch {}
 
           // Registrar no feed de auditoria do Mestre
           await db.prepare(`

@@ -4,6 +4,7 @@ import {
   Building2,
   Compass,
   Crown,
+  Droplets,
   ExternalLink,
   EyeOff,
   Flame,
@@ -13,6 +14,7 @@ import {
   Plus,
   Search,
   ScrollText,
+  Skull,
   Sparkles,
   Swords,
   Trash2,
@@ -54,6 +56,7 @@ interface PainelCronicaProps {
   onVoltar: () => void;
   onAbrirFicha: (personagemId: string) => void;
   onNpcGeradoGlobal: (npc: Personagem) => void;
+  onAtualizarPersonagemGlobal: (personagem: Personagem) => void;
 }
 
 export const PainelCronica: React.FC<PainelCronicaProps> = ({
@@ -62,6 +65,7 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
   onVoltar,
   onAbrirFicha,
   onNpcGeradoGlobal,
+  onAtualizarPersonagemGlobal,
 }) => {
   const [dadosCronica, setDadosCronica] = useState<DadosCronicaMestre>(() =>
     storageService.getDadosCronicaMestre()
@@ -107,9 +111,13 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
     };
   }, [usuarioAtual]);
 
-  const persistirCronica = (novoEstado: DadosCronicaMestre) => {
+  const persistirCronica = async (novoEstado: DadosCronicaMestre) => {
     setDadosCronica(novoEstado);
-    storageService.salvarCronicaMestre(novoEstado, usuarioAtual).catch(() => {});
+    try {
+      await storageService.salvarCronicaMestre(novoEstado, usuarioAtual);
+    } catch {
+      // Fallback já gravado em localStorage
+    }
   };
 
   const cenarios = useMemo(
@@ -216,7 +224,23 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
   };
 
   // ==================== HANDLERS DE NPC ====================
-  const handleSalvarNpc = (npcSalvo: NpcCronica) => {
+  const sincronizarDiablerieComFichaVinculada = async (
+    personagemId: string | undefined,
+    liberar: boolean
+  ) => {
+    if (!personagemId) return;
+    const ficha = mapaPersonagensPorId.get(personagemId);
+    if (!ficha || ficha.morteFinalDiablerie) return;
+    const atualizada: Personagem = {
+      ...ficha,
+      disponivelDiablerie: liberar,
+      updatedAt: new Date().toISOString(),
+    };
+    await storageService.salvarPersonagem(atualizada);
+    onAtualizarPersonagemGlobal(atualizada);
+  };
+
+  const handleSalvarNpc = async (npcSalvo: NpcCronica) => {
     if (!cenarioAtivo) return;
     atualizarCenarioAtivo((cen) => {
       const existe = cen.npcs.some((n) => n.id === npcSalvo.id);
@@ -228,6 +252,45 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
       };
     });
     setModalNpcAberto(null);
+    if (npcSalvo.personagemId) {
+      await sincronizarDiablerieComFichaVinculada(
+        npcSalvo.personagemId,
+        Boolean(npcSalvo.disponivelDiablerie)
+      );
+    }
+  };
+
+  const handleAlternarDiablerieNpcCronica = async (npc: NpcCronica) => {
+    if (!cenarioAtivo) return;
+    const fichaVinculada = npc.personagemId
+      ? mapaPersonagensPorId.get(npc.personagemId)
+      : undefined;
+    if (npc.morteFinalDiablerie || fichaVinculada?.morteFinalDiablerie) {
+      return;
+    }
+    const estadoAtual = fichaVinculada
+      ? Boolean(fichaVinculada.disponivelDiablerie ?? npc.disponivelDiablerie)
+      : Boolean(npc.disponivelDiablerie);
+    const novoEstado = !estadoAtual;
+    const agora = new Date().toISOString();
+
+    atualizarCenarioAtivo((cen) => ({
+      ...cen,
+      npcs: cen.npcs.map((item) =>
+        item.id === npc.id
+          ? {
+              ...item,
+              disponivelDiablerie: novoEstado,
+              geracao: item.geracao || fichaVinculada?.geracao || (novoEstado ? '12ª Geração' : ''),
+              atualizadoEm: agora,
+            }
+          : item
+      ),
+    }));
+
+    if (npc.personagemId) {
+      await sincronizarDiablerieComFichaVinculada(npc.personagemId, novoEstado);
+    }
   };
 
   const handleExcluirNpc = (npc: NpcCronica) => {
@@ -252,16 +315,25 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
         .filter(Boolean)
         .join(' / ');
 
+      const disciplinasTexto = (npcFicha.disciplinas || [])
+        .filter((d) => (d.nivel || 0) > 0)
+        .map((d) => `${d.nome} ${d.nivel}`)
+        .join(', ');
+
       const novoNpcCronica = criarNpcCronicaBase({
         nome: npcFicha.nome,
         tituloOuFuncao: npcFicha.conceito || 'Cainita da Crônica',
         tipo: 'cainita',
         claOuAfiliacao: npcFicha.cla || '',
+        geracao: npcFicha.geracao || '12ª Geração',
+        disciplinasCronica: disciplinasTexto,
+        disponivelDiablerie: Boolean(npcFicha.disponivelDiablerie),
+        morteFinalDiablerie: npcFicha.morteFinalDiablerie,
         estruturaId:
           modalGeradorNpcEstruturaId && modalGeradorNpcEstruturaId !== '__nenhuma__'
             ? modalGeradorNpcEstruturaId
             : '',
-        status: 'ativo',
+        status: npcFicha.morteFinalDiablerie ? 'morto' : 'ativo',
         aparencia: tracosAparencia,
         personalidade: tracosPersonalidade,
         objetivoOuSegredo:
@@ -1000,11 +1072,33 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
                       ? mapaPersonagensPorId.get(npc.personagemId)
                       : null;
                     const fotoExibida = npc.foto || fichaVinculada?.foto;
+                    const morteEternaNpc =
+                      npc.morteFinalDiablerie || fichaVinculada?.morteFinalDiablerie;
+                    const alvoDiablerieAtivo =
+                      !morteEternaNpc &&
+                      Boolean(
+                        fichaVinculada
+                          ? fichaVinculada.disponivelDiablerie ?? npc.disponivelDiablerie
+                          : npc.disponivelDiablerie
+                      );
+                    const geracaoExibida = npc.geracao || fichaVinculada?.geracao;
+                    const disciplinasExibidas =
+                      npc.disciplinasCronica ||
+                      (fichaVinculada?.disciplinas || [])
+                        .filter((d) => (d.nivel || 0) > 0)
+                        .map((d) => `${d.nome} ${d.nivel}`)
+                        .join(', ');
 
                     return (
                       <div
                         key={npc.id}
-                        className="bg-[#130b0f] border border-[#3b181b] hover:border-[#63262c] rounded-sm p-4 flex flex-col justify-between gap-3 shadow-lg transition-colors"
+                        className={`bg-[#130b0f] border rounded-sm p-4 flex flex-col justify-between gap-3 shadow-lg transition-colors ${
+                          morteEternaNpc
+                            ? 'border-red-900/80 opacity-85'
+                            : alvoDiablerieAtivo
+                              ? 'border-purple-600/80 shadow-[0_0_16px_rgba(147,51,234,0.2)]'
+                              : 'border-[#3b181b] hover:border-[#63262c]'
+                        }`}
                       >
                         <div className="space-y-2.5">
                           <div className="flex items-start justify-between gap-2.5">
@@ -1070,6 +1164,11 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
                                 {npc.claOuAfiliacao}
                               </span>
                             )}
+                            {geracaoExibida && (
+                              <span className="px-2 py-0.5 rounded-xs bg-purple-950/60 border border-purple-700/60 text-purple-200 font-semibold">
+                                {geracaoExibida}
+                              </span>
+                            )}
                             {estruturaVinculada && (
                               <span className="px-2 py-0.5 rounded-xs bg-[#1f160d] border border-amber-700/60 text-amber-200 flex items-center gap-1">
                                 <IconeEstruturaCronica
@@ -1080,6 +1179,12 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
                               </span>
                             )}
                           </div>
+
+                          {disciplinasExibidas && (
+                            <p className="text-[11px] font-mono text-purple-200 bg-purple-950/35 border border-purple-800/50 rounded-xs px-2 py-1">
+                              <strong>Disciplinas:</strong> {disciplinasExibidas}
+                            </p>
+                          )}
 
                           {(npc.aparencia || npc.personalidade) && (
                             <div className="text-xs text-[#cfc6ba] font-serif space-y-1">
@@ -1117,16 +1222,49 @@ export const PainelCronica: React.FC<PainelCronicaProps> = ({
                           )}
                         </div>
 
-                        {fichaVinculada && (
-                          <button
-                            type="button"
-                            onClick={() => onAbrirFicha(fichaVinculada.id)}
-                            className="w-full py-1.5 px-3 rounded-xs bg-[#221218] hover:bg-[#341922] border border-[#d4af37]/60 text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                            <span>Abrir Ficha Completa</span>
-                          </button>
-                        )}
+                        <div className="space-y-1.5 pt-1">
+                          {morteEternaNpc ? (
+                            <div className="w-full py-1.5 px-2.5 rounded-xs bg-red-950/75 border border-red-700/80 text-[11px] font-gothic font-bold uppercase tracking-wider text-red-200 flex items-center justify-center gap-1.5">
+                              <Skull className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                              <span className="truncate">
+                                Morte Eterna • {morteEternaNpc.diableristaNome}
+                              </span>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => void handleAlternarDiablerieNpcCronica(npc)}
+                              className={`w-full py-1.5 px-3 rounded-xs border text-[11px] font-gothic font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                                alvoDiablerieAtivo
+                                  ? 'bg-purple-950/80 hover:bg-purple-900 border-purple-500 text-purple-100 shadow-[0_0_10px_rgba(147,51,234,0.3)]'
+                                  : 'bg-[#190e14] hover:bg-purple-950/50 border-[#4d2027] hover:border-purple-600/70 text-[#d8b4fe]'
+                              }`}
+                              title={
+                                alvoDiablerieAtivo
+                                  ? 'Este NPC já aparece para os jogadores na Diablerie. Clique para ocultar.'
+                                  : 'Liberar este NPC para aparecer como alvo na janela de Diablerie dos jogadores.'
+                              }
+                            >
+                              <Droplets className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                              <span>
+                                {alvoDiablerieAtivo
+                                  ? 'Alvo Diablerie: Ativo'
+                                  : 'Liberar p/ Diablerie'}
+                              </span>
+                            </button>
+                          )}
+
+                          {fichaVinculada && (
+                            <button
+                              type="button"
+                              onClick={() => onAbrirFicha(fichaVinculada.id)}
+                              className="w-full py-1.5 px-3 rounded-xs bg-[#221218] hover:bg-[#341922] border border-[#d4af37]/60 text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>Abrir Ficha Completa</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
