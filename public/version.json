@@ -1,6 +1,6 @@
 {
-    "version":  "v1.45.0",
-    "versionCode":  1450,
-    "updatedAt":  "2026-12-24T08:55:00.000Z",
-    "changelog":  "fix(diablerie+npc): garante sincronização imediata ao renomear NPCs (na ficha, na aba NPCs ou na Crônica), gravação ao digitar no campo Nome e resolução pelo registro mais recente na lista de Diablerie"
+    "version":  "v1.46.0",
+    "versionCode":  1460,
+    "updatedAt":  "2026-12-28T22:45:00.000Z",
+    "changelog":  "style(ficha): melhora cabeçalho de identificação (Nome Personagem, Jogador automático do login, Clã/Natureza/Comportamento/Geração sem caixa e sem seta com opção Digitar no fim do menu, Comportamento e 12ª Geração completos no celular e Crônica alargada para exibir Idade das Trevas inteiro)"
 }

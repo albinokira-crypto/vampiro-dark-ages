@@ -2928,112 +2928,162 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
       )}
 
       {/* Corpo da Ficha - Moldura Estilo Pergaminho Dark Gótico */}
-      <div className="max-w-7xl mx-auto px-4 mt-6">
-        <div className="bg-[#100b0e] border border-[#3b181b] rounded-sm shadow-2xl p-4 sm:p-8 space-y-8 relative overflow-hidden">
+      <div className="max-w-7xl mx-auto px-2 sm:px-4 mt-4 sm:mt-6">
+        <div className="bg-[#100b0e] border border-[#3b181b] rounded-sm shadow-2xl p-3 sm:p-8 space-y-8 relative overflow-hidden">
           {/* Marca d'água sutil no fundo */}
           <div className="absolute right-[-100px] top-[-100px] w-96 h-96 rounded-full bg-[#8b0000]/5 blur-3xl pointer-events-none" />
 
           {/* ========================================================================= */}
           {/* CABEÇALHO DA FICHA (Visível apenas na aba 1. Características) */}
           {/* ========================================================================= */}
-          {abaAtiva === 'caracteristicas' && (
-          <div className="border-b-2 border-[#522228] pb-3">
-            <div className="flex flex-row items-start gap-2 sm:gap-4">
-              {/* Foto no Canto Superior Esquerdo */}
-              <div className="shrink-0 pt-0.5">
-                <FotoPersonagem
-                  foto={ficha.foto}
-                  nome={ficha.nome}
-                  podeEditar={podeEditar}
-                  onFotoChange={(base64) => updateFicha((prev) => ({ ...prev, foto: base64 }))}
-                  onFotoRemover={() => updateFicha((prev) => ({ ...prev, foto: undefined }))}
-                  tamanho="md"
-                  almaManchada={temAlmaManchadaDiablerieVisivel(ficha)}
-                />
+          {abaAtiva === 'caracteristicas' && (() => {
+            const labelCabCls =
+              'text-[8.5px] sm:text-[11px] font-bold uppercase tracking-tighter sm:tracking-wider leading-none sm:leading-tight mb-0.5 sm:mb-1 whitespace-nowrap';
+            const valueCabCls =
+              'text-[10.5px] sm:text-sm leading-tight sm:leading-relaxed px-0.5 py-0.5 sm:px-1';
+            const valueCompactoCabCls =
+              'text-[10px] sm:text-sm leading-tight sm:leading-relaxed px-0.5 py-0.5 sm:px-1';
+            const nomeJogadorLogin =
+              ficha.tipo === 'npc'
+                ? ficha.usuarioNome || ficha.jogador || usuarioAtual.nome
+                : ficha.usuarioNome || usuarioAtual.nome || ficha.jogador;
+
+            return (
+              <div className="border-b-2 border-[#522228] pb-2 sm:pb-3">
+                <div className="flex flex-row items-start gap-2 sm:gap-4">
+                  {/* Foto no Canto Superior Esquerdo */}
+                  <div className="shrink-0 pt-0.5">
+                    <FotoPersonagem
+                      foto={ficha.foto}
+                      nome={ficha.nome}
+                      podeEditar={podeEditar}
+                      onFotoChange={(base64) => updateFicha((prev) => ({ ...prev, foto: base64 }))}
+                      onFotoRemover={() => updateFicha((prev) => ({ ...prev, foto: undefined }))}
+                      tamanho="md"
+                      compactoMobile={true}
+                      almaManchada={temAlmaManchadaDiablerieVisivel(ficha)}
+                    />
+                  </div>
+
+                  {/* Informações na Mesma Direção da Foto */}
+                  <div className="flex-1 min-w-0 space-y-1.5 sm:space-y-2.5 pt-0.5">
+                    {/* Linha 1: Nome Personagem e Jogador (puxado direto do Login) */}
+                    <div className="grid grid-cols-2 gap-1.5 sm:gap-3 items-end">
+                      <InlineField
+                        label="Nome Personagem"
+                        value={ficha.nome}
+                        onChange={(val) => handleHeaderChange('nome', val)}
+                        placeholder="Nome do personagem"
+                        readonly={!podeEditar}
+                        commitAoDigitar={true}
+                        labelCls={labelCabCls}
+                        valueCls={valueCabCls}
+                        className="min-w-0"
+                      />
+                      <InlineField
+                        label="Jogador"
+                        value={nomeJogadorLogin}
+                        onChange={() => {}}
+                        placeholder="Jogador"
+                        readonly={true}
+                        labelCls={labelCabCls}
+                        valueCls={`${valueCabCls} border-white/15`}
+                        className="min-w-0"
+                      />
+                    </div>
+
+                    {/* Linha 2: Clã, Natureza e Comportamento (alinhados, sem caixa, sem seta, Digitar no fim do menu) */}
+                    <div className="grid grid-cols-[minmax(0,0.78fr)_minmax(0,0.96fr)_minmax(0,1.26fr)] sm:grid-cols-3 gap-1.5 sm:gap-3 items-end">
+                      <SelectDarkAgesField
+                        label="Clã"
+                        value={ficha.cla}
+                        opcoes={opcoesClas}
+                        onChange={handleClanChange}
+                        placeholder="Selecione..."
+                        permitirPersonalizado={true}
+                        ocultarBotaoDigitarTopo={true}
+                        ocultarSeta={true}
+                        semCaixa={true}
+                        labelCls={labelCabCls}
+                        valueCls={valueCabCls}
+                        readonly={!podeEditar}
+                        className="min-w-0"
+                      />
+                      <SelectDarkAgesField
+                        label="Natureza"
+                        value={ficha.natureza}
+                        opcoes={ARQUETIPOS_PERSONALIDADE_1E}
+                        onChange={(val) => handleHeaderChange('natureza', val)}
+                        placeholder="Selecione..."
+                        permitirPersonalizado={true}
+                        ocultarBotaoDigitarTopo={true}
+                        ocultarSeta={true}
+                        semCaixa={true}
+                        labelCls={labelCabCls}
+                        valueCls={valueCabCls}
+                        readonly={!podeEditar}
+                        className="min-w-0"
+                      />
+                      <SelectDarkAgesField
+                        label="Comportamento"
+                        value={ficha.comportamento}
+                        opcoes={ARQUETIPOS_PERSONALIDADE_1E}
+                        onChange={(val) => handleHeaderChange('comportamento', val)}
+                        placeholder="Selecione..."
+                        permitirPersonalizado={true}
+                        ocultarBotaoDigitarTopo={true}
+                        ocultarSeta={true}
+                        semCaixa={true}
+                        labelCls={labelCabCls}
+                        valueCls={valueCabCls}
+                        readonly={!podeEditar}
+                        className="min-w-0"
+                      />
+                    </div>
+
+                    {/* Linha 3: Geração (sem caixa, sem seta, texto inteiro), Crônica alargada e Refúgio */}
+                    <div className="grid grid-cols-[minmax(0,0.94fr)_minmax(0,1.26fr)_minmax(0,0.8fr)] sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)_minmax(0,0.9fr)] gap-1.5 sm:gap-3 items-end">
+                      <SelectDarkAgesField
+                        label="Geração"
+                        value={ficha.geracao || '12ª Geração'}
+                        opcoes={opcoesGeracao}
+                        onChange={handleGeracaoChange}
+                        permitirPersonalizado={false}
+                        ocultarSeta={true}
+                        semCaixa={true}
+                        naoTruncarValor={true}
+                        labelCls={labelCabCls}
+                        valueCls={valueCompactoCabCls}
+                        readonly={!podeEditar}
+                        className="min-w-0"
+                      />
+                      <InlineField
+                        label="Crônica"
+                        value={ficha.cronica}
+                        onChange={(val) => handleHeaderChange('cronica', val)}
+                        placeholder="Crônica"
+                        readonly={!podeEditar}
+                        labelCls={labelCabCls}
+                        valueCls={valueCompactoCabCls}
+                        naoTruncarValor={true}
+                        className="min-w-0"
+                      />
+                      <InlineField
+                        label="Refúgio"
+                        value={ficha.refugio}
+                        onChange={(val) => handleHeaderChange('refugio', val)}
+                        placeholder="Refúgio"
+                        readonly={!podeEditar}
+                        labelCls={labelCabCls}
+                        valueCls={valueCabCls}
+                        className="min-w-0"
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
-
-              {/* Informações na Mesma Direção da Foto */}
-              <div className="flex-1 min-w-0 space-y-1.5 sm:space-y-2">
-                {/* Linha 1: Nome e Jogador */}
-                <div className="grid grid-cols-2 gap-2 sm:gap-3">
-                  <InlineField
-                    label="Nome"
-                    value={ficha.nome}
-                    onChange={(val) => handleHeaderChange('nome', val)}
-                    placeholder="Nome do personagem"
-                    readonly={!podeEditar}
-                    commitAoDigitar={true}
-                  />
-                  <InlineField
-                    label="Jogador"
-                    value={ficha.jogador}
-                    onChange={(val) => handleHeaderChange('jogador', val)}
-                    placeholder="Seu nome real"
-                    readonly={!podeEditar}
-                    commitAoDigitar={true}
-                  />
-                </div>
-
-                {/* Linha 2: Clã, Natureza e Comportamento */}
-                <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
-                  <SelectDarkAgesField
-                    label="Clã"
-                    value={ficha.cla}
-                    opcoes={opcoesClas}
-                    onChange={handleClanChange}
-                    placeholder="Selecione..."
-                    permitirPersonalizado={true}
-                    readonly={!podeEditar}
-                  />
-                  <SelectDarkAgesField
-                    label="Natureza"
-                    value={ficha.natureza}
-                    opcoes={ARQUETIPOS_PERSONALIDADE_1E}
-                    onChange={(val) => handleHeaderChange('natureza', val)}
-                    placeholder="Selecione..."
-                    permitirPersonalizado={true}
-                    readonly={!podeEditar}
-                  />
-                  <SelectDarkAgesField
-                    label="Comportamento"
-                    value={ficha.comportamento}
-                    opcoes={ARQUETIPOS_PERSONALIDADE_1E}
-                    onChange={(val) => handleHeaderChange('comportamento', val)}
-                    placeholder="Selecione..."
-                    permitirPersonalizado={true}
-                    readonly={!podeEditar}
-                  />
-                </div>
-
-                {/* Linha 3: Geração, Crônica e Refúgio */}
-                <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
-                  <SelectDarkAgesField
-                    label="Geração"
-                    value={ficha.geracao || '12ª Geração'}
-                    opcoes={opcoesGeracao}
-                    onChange={handleGeracaoChange}
-                    permitirPersonalizado={false}
-                    readonly={!podeEditar}
-                  />
-                  <InlineField
-                    label="Crônica"
-                    value={ficha.cronica}
-                    onChange={(val) => handleHeaderChange('cronica', val)}
-                    placeholder="Crônica"
-                    readonly={!podeEditar}
-                  />
-                  <InlineField
-                    label="Refúgio"
-                    value={ficha.refugio}
-                    onChange={(val) => handleHeaderChange('refugio', val)}
-                    placeholder="Refúgio"
-                    readonly={!podeEditar}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-          )}
+            );
+          })()}
 
           <SmoothReveal triggerKey={abaAtiva} variant="tab" animateOnMount={false}>
           {/* ========================================================================= */}

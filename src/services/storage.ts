@@ -1465,7 +1465,7 @@ export const storageService = {
       id: 'char_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
       usuarioId: autor.id,
       usuarioNome: autor.nome,
-      jogador: tipoFinal === 'jogador' && autor.role === 'jogador' ? autor.nome : '',
+      jogador: tipoFinal === 'jogador' ? autor.nome : '',
       tipo: tipoFinal,
       nome: tipoFinal === 'npc' ? 'Novo NPC da Crônica' : 'Novo Cainita',
       createdAt: new Date().toISOString(),

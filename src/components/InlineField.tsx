@@ -11,6 +11,8 @@ interface InlineFieldProps {
   readonly?: boolean;
   className?: string;
   labelCls?: string;
+  valueCls?: string;
+  naoTruncarValor?: boolean;
   commitAoDigitar?: boolean;
 }
 
@@ -25,6 +27,8 @@ export const InlineField: React.FC<InlineFieldProps> = ({
   readonly = false,
   className = '',
   labelCls = '',
+  valueCls = '',
+  naoTruncarValor = false,
   commitAoDigitar = false,
 }) => {
   const [editing, setEditing] = useState(false);
@@ -66,18 +70,30 @@ export const InlineField: React.FC<InlineFieldProps> = ({
     }
   };
 
+  const clsTexto = valueCls || 'py-1 px-1.5 text-xs sm:text-sm leading-relaxed';
+  const clsReadonly = valueCls || 'py-0.5 text-xs sm:text-sm leading-relaxed';
+  const clsInput = valueCls || 'px-1.5 py-0.5 text-xs sm:text-sm leading-relaxed';
+
   return (
     <div className={`relative flex flex-col ${className}`}>
       {label && (
         <span
-          className={`text-[9.5px] sm:text-[11px] font-gothic font-bold uppercase tracking-normal sm:tracking-wider text-[#a89f91] mb-0.5 truncate ${labelCls}`}
+          className={
+            labelCls
+              ? `font-gothic text-[#a89f91] ${labelCls}`
+              : 'text-[9.5px] sm:text-[11px] font-gothic font-bold uppercase tracking-normal sm:tracking-wider text-[#a89f91] mb-0.5 truncate'
+          }
         >
           {label}
         </span>
       )}
 
       {readonly ? (
-        <div className="py-0.5 text-xs sm:text-sm font-medium text-[#ded6cb] border-b border-white/5 whitespace-pre-wrap leading-relaxed">
+        <div
+          className={`${clsReadonly} font-medium text-[#ded6cb] border-b border-white/5 ${
+            multiline ? 'whitespace-pre-wrap' : naoTruncarValor ? 'whitespace-nowrap' : 'truncate'
+          }`}
+        >
           {value || placeholder}
         </div>
       ) : editing ? (
@@ -111,7 +127,7 @@ export const InlineField: React.FC<InlineFieldProps> = ({
             onBlur={handleBlur}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            className="w-full bg-[#1b1719] text-[#ded6cb] text-xs sm:text-sm px-1.5 py-0.5 rounded-xs border-b-2 border-[#8b0000] focus:outline-none focus:bg-[#241e21]"
+            className={`w-full bg-[#1b1719] text-[#ded6cb] ${clsInput} rounded-xs border-b-2 border-[#8b0000] focus:outline-none focus:bg-[#241e21]`}
           />
         )
       ) : (
@@ -123,9 +139,9 @@ export const InlineField: React.FC<InlineFieldProps> = ({
           }}
           title="Clique para editar este campo diretamente"
           className={`
-            cursor-pointer py-1 px-1.5 rounded-xs border-b border-[#3b181b] hover:border-[#8b0000] hover:bg-white/5 transition-all text-xs sm:text-sm leading-relaxed
+            cursor-pointer ${clsTexto} rounded-xs border-b border-[#3b181b] hover:border-[#8b0000] hover:bg-white/5 transition-all
             ${value ? 'text-[#ded6cb] font-normal' : 'text-[#6e645c] italic'}
-            ${multiline ? 'whitespace-pre-wrap min-h-[3rem]' : 'truncate'}
+            ${multiline ? 'whitespace-pre-wrap min-h-[3rem]' : naoTruncarValor ? 'whitespace-nowrap' : 'truncate'}
           `}
         >
           {value || placeholder}

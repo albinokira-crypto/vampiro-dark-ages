@@ -19,6 +19,12 @@ interface SelectDarkAgesFieldProps {
   className?: string;
   badge?: string;
   dica?: string;
+  ocultarBotaoDigitarTopo?: boolean;
+  ocultarSeta?: boolean;
+  semCaixa?: boolean;
+  labelCls?: string;
+  valueCls?: string;
+  naoTruncarValor?: boolean;
 }
 
 export const SelectDarkAgesField: React.FC<SelectDarkAgesFieldProps> = ({
@@ -32,6 +38,12 @@ export const SelectDarkAgesField: React.FC<SelectDarkAgesFieldProps> = ({
   className = '',
   badge,
   dica,
+  ocultarBotaoDigitarTopo = false,
+  ocultarSeta = false,
+  semCaixa = false,
+  labelCls = '',
+  valueCls = '',
+  naoTruncarValor = false,
 }) => {
   // Normalizar opções
   const opcoesNormalizadas: OpcaoSelect[] = opcoes.map((op) => {
@@ -86,52 +98,72 @@ export const SelectDarkAgesField: React.FC<SelectDarkAgesFieldProps> = ({
     new Set(opcoesNormalizadas.map((op) => op.grupo).filter(Boolean))
   ) as string[];
 
+  const mostrarBotaoDigitarTopo = permitirPersonalizado && !readonly && !ocultarBotaoDigitarTopo;
+  const clsLabel =
+    labelCls ||
+    'text-[9.5px] sm:text-[11px] font-bold uppercase tracking-normal sm:tracking-wider truncate';
+  const clsValorCaixa =
+    valueCls ||
+    `text-[11px] sm:text-xs font-semibold pl-1.5 sm:pl-2.5 ${
+      ocultarSeta ? 'pr-1.5 sm:pr-2.5' : 'pr-5 sm:pr-7'
+    } py-1 sm:py-1.5 min-h-[28px] sm:min-h-[30px]`;
+  const clsValorSemCaixa = valueCls || 'text-[11px] sm:text-sm px-0.5 py-0.5 sm:px-1 leading-tight sm:leading-relaxed';
+  const clsDisplayFechado = semCaixa
+    ? `w-full bg-transparent hover:bg-white/5 border-b border-[#3b181b] hover:border-[#8b0000] rounded-xs ${clsValorSemCaixa} flex items-center transition-colors pointer-events-none`
+    : `w-full bg-[#1e1317] hover:bg-[#251419] border border-[#522228] ${clsValorCaixa} text-[#ded6cb] rounded-xs flex items-center transition-colors pointer-events-none truncate`;
+  const clsReadonly = semCaixa
+    ? `w-full bg-transparent border-b border-white/5 ${clsValorSemCaixa} text-[#ded6cb] font-medium`
+    : `w-full bg-[#140e11] border border-[#2d1217] px-2 py-1 text-xs text-[#ded6cb] font-semibold rounded-xs`;
+
   return (
     <div className={`relative flex flex-col ${className}`}>
-      {label && (
-        <div className="flex items-center justify-between mb-0.5">
-          <span className="text-[9.5px] sm:text-[11px] font-gothic font-bold uppercase tracking-normal sm:tracking-wider text-[#a89f91] truncate">
+      {label &&
+        (mostrarBotaoDigitarTopo || badge ? (
+          <div className="flex items-center justify-between mb-0.5 gap-1">
+            <span className={`font-gothic text-[#a89f91] ${clsLabel}`}>{label}</span>
+            <div className="flex items-center gap-1 shrink-0">
+              {mostrarBotaoDigitarTopo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prox = !modoCustom;
+                    setModoCustom(prox);
+                    if (prox) {
+                      setCustomTexto(value || '');
+                      setTimeout(() => customInputRef.current?.focus(), 0);
+                    }
+                  }}
+                  title={
+                    modoCustom
+                      ? 'Voltar para lista de seleção'
+                      : 'Digitar manualmente (outro livro ou personalizado)'
+                  }
+                  className="text-[8.5px] sm:text-[9.5px] font-sans text-[#d4af37] hover:text-white bg-[#2b1016] hover:bg-[#3d1620] border border-[#5a1e26] px-1 sm:px-1.5 py-0.2 rounded-xs transition-colors cursor-pointer flex items-center gap-0.5"
+                >
+                  <span>{modoCustom ? '📋 Lista' : '✍️ Digitar'}</span>
+                </button>
+              )}
+              {badge && (
+                <span className="text-[9px] font-sans text-[#d4af37] bg-[#2b1016] border border-[#5a1e26] px-1 rounded-xs">
+                  {badge}
+                </span>
+              )}
+            </div>
+          </div>
+        ) : (
+          <span className={`font-gothic text-[#a89f91] ${labelCls ? clsLabel : `${clsLabel} mb-0.5`}`}>
             {label}
           </span>
-          <div className="flex items-center gap-1">
-            {permitirPersonalizado && !readonly && (
-              <button
-                type="button"
-                onClick={() => {
-                  const prox = !modoCustom;
-                  setModoCustom(prox);
-                  if (prox) {
-                    setCustomTexto(value || '');
-                    setTimeout(() => customInputRef.current?.focus(), 0);
-                  }
-                }}
-                title={
-                  modoCustom
-                    ? 'Voltar para lista de seleção'
-                    : 'Digitar manualmente (outro livro ou personalizado)'
-                }
-                className="text-[8.5px] sm:text-[9.5px] font-sans text-[#d4af37] hover:text-white bg-[#2b1016] hover:bg-[#3d1620] border border-[#5a1e26] px-1 sm:px-1.5 py-0.2 rounded-xs transition-colors cursor-pointer flex items-center gap-0.5"
-              >
-                <span>{modoCustom ? '📋 Lista' : '✍️ Digitar'}</span>
-              </button>
-            )}
-            {badge && (
-              <span className="text-[9px] font-sans text-[#d4af37] bg-[#2b1016] border border-[#5a1e26] px-1 rounded-xs">
-                {badge}
-              </span>
-            )}
-          </div>
-        </div>
-      )}
+        ))}
 
       {readonly ? (
-        <div className="w-full bg-[#140e11] border border-[#2d1217] px-2 py-1 text-xs text-[#ded6cb] font-semibold rounded-xs truncate">
+        <div className={`${clsReadonly} ${naoTruncarValor ? 'whitespace-nowrap' : 'truncate'}`}>
           {value || placeholder}
         </div>
       ) : (
         <div className="space-y-1">
           {modoCustom ? (
-            <div className="flex items-center gap-1.5 animate-fadeIn">
+            <div className={`flex items-center ${semCaixa ? 'gap-0.5' : 'gap-1.5'} animate-fadeIn`}>
               <input
                 ref={customInputRef}
                 type="text"
@@ -145,22 +177,34 @@ export const SelectDarkAgesField: React.FC<SelectDarkAgesFieldProps> = ({
                   if (e.key === 'Enter') handleCustomBlur();
                 }}
                 placeholder={placeholder || 'Digite personalizado...'}
-                className="w-full bg-[#1e1317] border border-[#d4af37]/60 focus:border-[#d4af37] text-[11px] sm:text-xs text-[#ded6cb] font-semibold px-2 py-1 rounded-xs focus:outline-hidden min-h-[28px] sm:min-h-[30px]"
+                className={
+                  semCaixa
+                    ? `w-full min-w-0 bg-[#1b1719] border-b border-[#d4af37] ${clsValorSemCaixa} text-[#ded6cb] focus:outline-hidden`
+                    : 'w-full bg-[#1e1317] border border-[#d4af37]/60 focus:border-[#d4af37] text-[11px] sm:text-xs text-[#ded6cb] font-semibold px-2 py-1 rounded-xs focus:outline-hidden min-h-[28px] sm:min-h-[30px]'
+                }
               />
               <button
                 type="button"
                 onClick={() => setModoCustom(false)}
-                className="px-2 py-1 bg-[#251419] hover:bg-[#3d1620] border border-[#522228] text-[#d4af37] text-[10px] font-semibold rounded-xs cursor-pointer shrink-0 min-h-[28px] sm:min-h-[30px] flex items-center gap-1"
+                className={
+                  semCaixa
+                    ? 'px-1 py-0.5 text-[#d4af37] hover:text-white text-[10px] leading-tight cursor-pointer shrink-0'
+                    : 'px-2 py-1 bg-[#251419] hover:bg-[#3d1620] border border-[#522228] text-[#d4af37] text-[10px] font-semibold rounded-xs cursor-pointer shrink-0 min-h-[28px] sm:min-h-[30px] flex items-center gap-1'
+                }
                 title="Voltar para a lista suspensa"
               >
-                <span>📋 Lista</span>
+                <span>{semCaixa ? '📋' : '📋 Lista'}</span>
               </button>
             </div>
           ) : (
             <div className="relative">
               {/* Caixa visual: mostra apenas o nome limpo (ex: Brujah) quando fechada */}
-              <div className="w-full bg-[#1e1317] hover:bg-[#251419] border border-[#522228] text-[11px] sm:text-xs font-semibold text-[#ded6cb] pl-1.5 sm:pl-2.5 pr-5 sm:pr-7 py-1 sm:py-1.5 rounded-xs flex items-center transition-colors pointer-events-none truncate min-h-[28px] sm:min-h-[30px]">
-                <span className={`truncate w-full text-left ${value ? 'text-[#ded6cb]' : 'text-[#706456]'}`}>
+              <div className={clsDisplayFechado}>
+                <span
+                  className={`${naoTruncarValor ? 'whitespace-nowrap' : 'truncate'} w-full text-left ${
+                    value ? 'text-[#ded6cb]' : 'text-[#706456]'
+                  }`}
+                >
                   {value || placeholder}
                 </span>
               </div>
@@ -230,7 +274,9 @@ export const SelectDarkAgesField: React.FC<SelectDarkAgesFieldProps> = ({
                 </option>
               )}
             </select>
-            <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#d4af37] absolute right-1.5 sm:right-2 top-1/2 -translate-y-1/2 pointer-events-none shrink-0" />
+            {!ocultarSeta && (
+              <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#d4af37] absolute right-1.5 sm:right-2 top-1/2 -translate-y-1/2 pointer-events-none shrink-0" />
+            )}
           </div>
         )}
 

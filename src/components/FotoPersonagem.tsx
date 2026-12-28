@@ -11,6 +11,7 @@ interface FotoPersonagemProps {
   tamanho?: 'sm' | 'md' | 'lg';
   className?: string;
   almaManchada?: boolean;
+  compactoMobile?: boolean;
 }
 
 export const FotoPersonagem: React.FC<FotoPersonagemProps> = ({
@@ -22,6 +23,7 @@ export const FotoPersonagem: React.FC<FotoPersonagemProps> = ({
   tamanho = 'md',
   className = '',
   almaManchada = false,
+  compactoMobile = false,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [comprimindo, setComprimindo] = useState(false);
@@ -60,12 +62,16 @@ export const FotoPersonagem: React.FC<FotoPersonagemProps> = ({
 
   const dimensoes = {
     sm: 'w-14 h-14 sm:w-16 sm:h-16',
-    md: 'w-[96px] h-[116px] sm:w-[110px] sm:h-[130px]',
+    md: compactoMobile
+      ? 'w-[82px] h-[102px] sm:w-[110px] sm:h-[130px]'
+      : 'w-[96px] h-[116px] sm:w-[110px] sm:h-[130px]',
     lg: 'w-32 h-32 sm:w-36 sm:h-36',
   }[tamanho];
 
+  const larguraWrapper = compactoMobile && tamanho === 'md' ? 'w-[82px] sm:w-[110px]' : 'w-[96px] sm:w-[110px]';
+
   return (
-    <div className={`relative flex flex-col items-center select-none w-[96px] sm:w-[110px] ${className}`}>
+    <div className={`relative flex flex-col items-center select-none ${larguraWrapper} ${className}`}>
       <input
         ref={fileInputRef}
         type="file"
