@@ -583,6 +583,9 @@ export interface Personagem {
   // Atalhos Personalizados para o Card Resumido (se não definido, usa o da mesa)
   atalhosCard?: AtalhoParadaDado[];
 
+  // Liberação manual temporária do Mestre para editar cabeçalho e foto após finalização (trava automaticamente ao salvar)
+  edicaoCabecalhoLiberada?: boolean;
+
   // Diablerie Ativa (Noite da Diablerie: herança temporária de atributos, habilidades e disciplinas)
   diablerieAtiva?: DiablerieAtiva | null;
   // Marcação do Mestre para disponibilizar este NPC como vítima na seleção de Diablerie dos jogadores

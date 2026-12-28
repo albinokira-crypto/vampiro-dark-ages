@@ -12,6 +12,8 @@ interface FotoPersonagemProps {
   className?: string;
   almaManchada?: boolean;
   compactoMobile?: boolean;
+  permitirAlterarFoto?: boolean;
+  permitirExcluirFoto?: boolean;
 }
 
 export const FotoPersonagem: React.FC<FotoPersonagemProps> = ({
@@ -24,6 +26,8 @@ export const FotoPersonagem: React.FC<FotoPersonagemProps> = ({
   className = '',
   almaManchada = false,
   compactoMobile = false,
+  permitirAlterarFoto,
+  permitirExcluirFoto,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [comprimindo, setComprimindo] = useState(false);
@@ -60,10 +64,13 @@ export const FotoPersonagem: React.FC<FotoPersonagemProps> = ({
     }
   };
 
+  const podeAlterar = permitirAlterarFoto ?? podeEditar;
+  const podeExcluir = permitirExcluirFoto ?? podeEditar;
+
   const dimensoes = {
     sm: 'w-14 h-14 sm:w-16 sm:h-16',
     md: compactoMobile
-      ? 'w-[82px] h-[102px] sm:w-[110px] sm:h-[130px]'
+      ? 'w-[82px] h-[122px] sm:w-[110px] sm:h-[142px]'
       : 'w-[96px] h-[116px] sm:w-[110px] sm:h-[130px]',
     lg: 'w-32 h-32 sm:w-36 sm:h-36',
   }[tamanho];
@@ -78,7 +85,7 @@ export const FotoPersonagem: React.FC<FotoPersonagemProps> = ({
         accept="image/*"
         onChange={handleSelecionarArquivo}
         className="hidden"
-        disabled={!podeEditar || comprimindo}
+        disabled={!podeAlterar || comprimindo}
       />
 
       <div
@@ -116,7 +123,7 @@ export const FotoPersonagem: React.FC<FotoPersonagemProps> = ({
         )}
 
         {/* Botão de Trocar Imagem (no hover ou toque) */}
-        {podeEditar && !comprimindo && (
+        {podeAlterar && !comprimindo && (
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
@@ -130,19 +137,21 @@ export const FotoPersonagem: React.FC<FotoPersonagemProps> = ({
       </div>
 
       {/* Botões rápidos abaixo com largura exata da parte inferior da foto */}
-      {podeEditar && (
+      {(podeAlterar || (podeExcluir && Boolean(foto) && Boolean(onFotoRemover))) && (
         <div className="flex items-center gap-1 mt-1 w-full">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={comprimindo}
-            className="flex-1 py-1 px-1 bg-[#1e1317] hover:bg-[#2b1016] border border-[#522228] text-[9.5px] font-gothic font-bold uppercase text-[#d4af37] rounded-xs flex items-center justify-center gap-1 cursor-pointer transition-colors touch-manipulation"
-          >
-            <Camera className="w-3 h-3" />
-            <span>Foto</span>
-          </button>
+          {podeAlterar && (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={comprimindo}
+              className="flex-1 py-1 px-1 bg-[#1e1317] hover:bg-[#2b1016] border border-[#522228] text-[9.5px] font-gothic font-bold uppercase text-[#d4af37] rounded-xs flex items-center justify-center gap-1 cursor-pointer transition-colors touch-manipulation"
+            >
+              <Camera className="w-3 h-3" />
+              <span>Foto</span>
+            </button>
+          )}
 
-          {foto && onFotoRemover && (
+          {podeExcluir && foto && onFotoRemover && (
             <button
               type="button"
               onClick={onFotoRemover}

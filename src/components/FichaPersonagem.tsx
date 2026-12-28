@@ -58,6 +58,8 @@ import {
   Skull,
   ShoppingBag,
   Trophy,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import {
   getCatalogoQualidadesDefeitos,
@@ -447,10 +449,18 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
         const mudouStatusCriacao =
           remoto.criacao?.status !== atual.criacao?.status ||
           remoto.criacao?.etapa !== atual.criacao?.etapa;
+        const mudouTravaCab =
+          Boolean(remoto.edicaoCabecalhoLiberada) !== Boolean(atual.edicaoCabecalhoLiberada);
 
-        if (remotoTs > atualTs || mudouXP || mudouStatusCriacao) {
-          if (mudouXP || mudouStatusCriacao) {
-            setSucessoXP('🔄 Ficha sincronizada automaticamente com as alterações do Narrador!');
+        if (remotoTs > atualTs || mudouXP || mudouStatusCriacao || mudouTravaCab) {
+          if (mudouXP || mudouStatusCriacao || mudouTravaCab) {
+            setSucessoXP(
+              mudouTravaCab
+                ? remoto.edicaoCabecalhoLiberada
+                  ? '🔓 O Narrador liberou a edição do cabeçalho e da foto!'
+                  : '🔒 O Narrador travou a edição do cabeçalho e da foto.'
+                : '🔄 Ficha sincronizada automaticamente com as alterações do Narrador!'
+            );
             setTimeout(() => setSucessoXP(null), 4000);
           }
           return remoto;
@@ -547,8 +557,10 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
 
   const handleSalvar = useCallback(() => {
     if (!podeEditar) return;
+    const estavaLiberada = Boolean(ficha.edicaoCabecalhoLiberada);
     const atualizada: Personagem = {
       ...ficha,
+      edicaoCabecalhoLiberada: false,
       updatedAt: new Date().toISOString(),
     };
     setFicha(atualizada);
@@ -556,6 +568,10 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
     setHasChanges(false);
     setMensagemSalvo(true);
     setTimeout(() => setMensagemSalvo(false), 3000);
+    if (estavaLiberada) {
+      setSucessoXP('🔒 Alterações salvas! O cabeçalho e a foto foram travados novamente.');
+      setTimeout(() => setSucessoXP(null), 4500);
+    }
     if (atualizada.tipo === 'npc' && usuarioAtual.role === 'mestre') {
       void sincronizarNpcComCronica(atualizada);
     }
@@ -2368,6 +2384,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
         ...ficha,
         caminhoNivel: Math.max(ficha.caminhoNivel || 0, trilhaMin),
         forcaDeVontade: Math.max(ficha.forcaDeVontade || 0, vontadeMin),
+        edicaoCabecalhoLiberada: false,
         criacao: {
           ...(ficha.criacao || {
             disciplinasPrimariasIds: [],
@@ -2420,6 +2437,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
     ) {
       const atualizada: Personagem = {
         ...ficha,
+        edicaoCabecalhoLiberada: false,
         criacao: {
           ...ficha.criacao!,
           status: 'finalizada',
@@ -2432,6 +2450,26 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
       setSucessoXP('✓ Modo de Criação travado! A ficha agora está no modo de jogo padrão.');
       setTimeout(() => setSucessoXP(null), 4000);
     }
+  };
+
+  const handleToggleEdicaoCabecalho = async () => {
+    if (usuarioAtual.role !== 'mestre') return;
+    const liberar = !ficha.edicaoCabecalhoLiberada;
+    const agoraIso = new Date().toISOString();
+    const atualizada: Personagem = {
+      ...ficha,
+      edicaoCabecalhoLiberada: liberar,
+      updatedAt: agoraIso,
+    };
+    setFicha(atualizada);
+    setHasChanges(false);
+    await storageService.salvarPersonagem(atualizada);
+    setSucessoXP(
+      liberar
+        ? '🔓 Edição do cabeçalho e foto liberada! Ao salvar, travará novamente automaticamente.'
+        : '🔒 Edição do cabeçalho e foto travada novamente.'
+    );
+    setTimeout(() => setSucessoXP(null), 4500);
   };
 
   // Bloqueio de sigilo do Narrador: se o usuário atual for jogador e a ficha for NPC ou criada pelo Mestre, bloqueia visualização
@@ -2684,6 +2722,31 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                 )
               )}
 
+              {/* Controle Exclusivo do Mestre: Liberar / Travar Edição do Cabeçalho e Foto (trava automaticamente ao salvar) */}
+              {usuarioAtual.role === 'mestre' && ficha.criacao?.status !== 'em_criacao' && (
+                <button
+                  type="button"
+                  onClick={handleToggleEdicaoCabecalho}
+                  title={
+                    ficha.edicaoCabecalhoLiberada
+                      ? 'Edição do cabeçalho e foto está liberada (trava automaticamente ao salvar). Clique para travar agora.'
+                      : 'Liberar manualmente a edição do cabeçalho e foto nesta ficha (trava novamente ao salvar).'
+                  }
+                  className={`px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all border shadow-sm ${
+                    ficha.edicaoCabecalhoLiberada
+                      ? 'bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.35)]'
+                      : 'bg-[#2b1810] hover:bg-[#422214] text-amber-200 border-amber-600/70 hover:border-amber-500'
+                  }`}
+                >
+                  {ficha.edicaoCabecalhoLiberada ? (
+                    <Unlock className="w-3.5 h-3.5 text-emerald-300" />
+                  ) : (
+                    <Lock className="w-3.5 h-3.5 text-amber-300" />
+                  )}
+                  <span>{ficha.edicaoCabecalhoLiberada ? 'Travar Edição' : 'Liberar Edição'}</span>
+                </button>
+              )}
+
               {/* Controle Exclusivo do Mestre em NPCs: Liberar/Ocultar como Vítima para Diablerie dos jogadores */}
               {usuarioAtual.role === 'mestre' && isNpc && (
                 <button
@@ -2875,6 +2938,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                 ...ficha,
                 caminhoNivel: Math.max(ficha.caminhoNivel || 0, trilhaMin),
                 forcaDeVontade: Math.max(ficha.forcaDeVontade || 0, vontadeMin),
+                edicaoCabecalhoLiberada: false,
                 criacao: {
                   ...ficha.criacao!,
                   status: 'finalizada',
@@ -2937,12 +3001,19 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
           {/* CABEÇALHO DA FICHA (Visível apenas na aba 1. Características) */}
           {/* ========================================================================= */}
           {abaAtiva === 'caracteristicas' && (() => {
+            const isFinalizadaCab = ficha.criacao?.status !== 'em_criacao';
+            const cabecalhoTravado = isFinalizadaCab && !ficha.edicaoCabecalhoLiberada;
+            const podeEditarCabecalho = podeEditar && !cabecalhoTravado;
+            const permitirAlterarFotoCab = podeEditar && (!cabecalhoTravado || !ficha.foto);
+            const permitirExcluirFotoCab = podeEditar && !cabecalhoTravado;
+
             const labelCabCls =
-              'text-[8.5px] sm:text-[11px] font-bold uppercase tracking-tighter sm:tracking-wider leading-none sm:leading-tight mb-0.5 sm:mb-1 whitespace-nowrap';
+              'text-[9.5px] sm:text-[11px] font-bold uppercase tracking-tighter sm:tracking-wider leading-none sm:leading-tight mb-1 sm:mb-1.5 whitespace-nowrap';
             const valueCabCls =
-              'text-[10.5px] sm:text-sm leading-tight sm:leading-relaxed px-0.5 py-0.5 sm:px-1';
+              'text-[12.5px] sm:text-[15px] font-medium leading-tight sm:leading-relaxed px-0.5 py-0.5 sm:px-1';
             const valueCompactoCabCls =
-              'text-[10px] sm:text-sm leading-tight sm:leading-relaxed px-0.5 py-0.5 sm:px-1';
+              'text-[11.5px] sm:text-[15px] font-medium leading-tight sm:leading-relaxed px-0.5 py-0.5 sm:px-1';
+            const bordaCampoCls = cabecalhoTravado ? 'border-white/15' : '';
             const nomeJogadorLogin =
               ficha.tipo === 'npc'
                 ? ficha.usuarioNome || ficha.jogador || usuarioAtual.nome
@@ -2957,6 +3028,8 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                       foto={ficha.foto}
                       nome={ficha.nome}
                       podeEditar={podeEditar}
+                      permitirAlterarFoto={permitirAlterarFotoCab}
+                      permitirExcluirFoto={permitirExcluirFotoCab}
                       onFotoChange={(base64) => updateFicha((prev) => ({ ...prev, foto: base64 }))}
                       onFotoRemover={() => updateFicha((prev) => ({ ...prev, foto: undefined }))}
                       tamanho="md"
@@ -2966,7 +3039,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
 
                   {/* Informações na Mesma Direção da Foto */}
-                  <div className="flex-1 min-w-0 space-y-1.5 sm:space-y-2.5 pt-0.5">
+                  <div className="flex-1 min-w-0 space-y-2 sm:space-y-2.5 pt-0.5">
                     {/* Linha 1: Nome Personagem e Jogador (puxado direto do Login) */}
                     <div className="grid grid-cols-2 gap-1.5 sm:gap-3 items-end">
                       <InlineField
@@ -2974,10 +3047,10 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         value={ficha.nome}
                         onChange={(val) => handleHeaderChange('nome', val)}
                         placeholder="Nome do personagem"
-                        readonly={!podeEditar}
+                        readonly={!podeEditarCabecalho}
                         commitAoDigitar={true}
                         labelCls={labelCabCls}
-                        valueCls={valueCabCls}
+                        valueCls={`${valueCabCls} ${bordaCampoCls}`}
                         className="min-w-0"
                       />
                       <InlineField
@@ -3005,8 +3078,8 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         ocultarSeta={true}
                         semCaixa={true}
                         labelCls={labelCabCls}
-                        valueCls={valueCabCls}
-                        readonly={!podeEditar}
+                        valueCls={`${valueCabCls} ${bordaCampoCls}`}
+                        readonly={!podeEditarCabecalho}
                         className="min-w-0"
                       />
                       <SelectDarkAgesField
@@ -3020,8 +3093,8 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         ocultarSeta={true}
                         semCaixa={true}
                         labelCls={labelCabCls}
-                        valueCls={valueCabCls}
-                        readonly={!podeEditar}
+                        valueCls={`${valueCabCls} ${bordaCampoCls}`}
+                        readonly={!podeEditarCabecalho}
                         className="min-w-0"
                       />
                       <SelectDarkAgesField
@@ -3035,14 +3108,14 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         ocultarSeta={true}
                         semCaixa={true}
                         labelCls={labelCabCls}
-                        valueCls={valueCabCls}
-                        readonly={!podeEditar}
+                        valueCls={`${valueCabCls} ${bordaCampoCls}`}
+                        readonly={!podeEditarCabecalho}
                         className="min-w-0"
                       />
                     </div>
 
-                    {/* Linha 3: Geração (sem caixa, sem seta, texto inteiro), Crônica alargada e Refúgio */}
-                    <div className="grid grid-cols-[minmax(0,0.94fr)_minmax(0,1.26fr)_minmax(0,0.8fr)] sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)_minmax(0,0.9fr)] gap-1.5 sm:gap-3 items-end">
+                    {/* Linha 3: Geração (sem caixa, sem seta, texto inteiro), Crônica alargada e Refúgio (SEMPRE livre) */}
+                    <div className="grid grid-cols-[minmax(0,0.94fr)_minmax(0,1.28fr)_minmax(0,0.78fr)] sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)_minmax(0,0.9fr)] gap-1.5 sm:gap-3 items-end">
                       <SelectDarkAgesField
                         label="Geração"
                         value={ficha.geracao || '12ª Geração'}
@@ -3053,8 +3126,8 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         semCaixa={true}
                         naoTruncarValor={true}
                         labelCls={labelCabCls}
-                        valueCls={valueCompactoCabCls}
-                        readonly={!podeEditar}
+                        valueCls={`${valueCompactoCabCls} ${bordaCampoCls}`}
+                        readonly={!podeEditarCabecalho}
                         className="min-w-0"
                       />
                       <InlineField
@@ -3062,9 +3135,9 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         value={ficha.cronica}
                         onChange={(val) => handleHeaderChange('cronica', val)}
                         placeholder="Crônica"
-                        readonly={!podeEditar}
+                        readonly={!podeEditarCabecalho}
                         labelCls={labelCabCls}
-                        valueCls={valueCompactoCabCls}
+                        valueCls={`${valueCompactoCabCls} ${bordaCampoCls}`}
                         naoTruncarValor={true}
                         className="min-w-0"
                       />

@@ -112,7 +112,7 @@ export const SelectDarkAgesField: React.FC<SelectDarkAgesFieldProps> = ({
     ? `w-full bg-transparent hover:bg-white/5 border-b border-[#3b181b] hover:border-[#8b0000] rounded-xs ${clsValorSemCaixa} flex items-center transition-colors pointer-events-none`
     : `w-full bg-[#1e1317] hover:bg-[#251419] border border-[#522228] ${clsValorCaixa} text-[#ded6cb] rounded-xs flex items-center transition-colors pointer-events-none truncate`;
   const clsReadonly = semCaixa
-    ? `w-full bg-transparent border-b border-white/5 ${clsValorSemCaixa} text-[#ded6cb] font-medium`
+    ? `w-full bg-transparent border-b border-white/15 ${clsValorSemCaixa} text-[#ded6cb] font-medium`
     : `w-full bg-[#140e11] border border-[#2d1217] px-2 py-1 text-xs text-[#ded6cb] font-semibold rounded-xs`;
 
   return (
