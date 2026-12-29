@@ -1,6 +1,6 @@
 {
-    "version":  "v1.50.0",
-    "versionCode":  1500,
-    "updatedAt":  "2026-12-29T00:35:00.000Z",
-    "changelog":  "feat(visao-mestre-jogador): permite exclusivamente ao perfil do Mestre alternar entre a visão de Mestre e a pré-visualização de Jogador (incluindo Dono/Visitante dentro de fichas de jogador) com retorno rápido na barra superior"
+    "version":  "v1.51.0",
+    "versionCode":  1510,
+    "updatedAt":  "2026-12-29T00:52:00.000Z",
+    "changelog":  "feat(botoes-ficha): reorganiza barra superior por perfil (Jogador: Fazer Diablerie + lapis História; Mestre PJ: Reabrir Criação + Liberar Edição; Mestre NPC: Liberar Edição + Liberar Diablerie), atualiza aba Biografia e remove Atalhos do Card de dentro da ficha"
 }

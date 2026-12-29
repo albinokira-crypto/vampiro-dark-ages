@@ -51,7 +51,6 @@ import {
   RotateCcw,
   X,
   ChevronDown,
-  SlidersHorizontal,
   Pencil,
   Search,
   FileText,
@@ -66,7 +65,6 @@ import {
   type ModeloQualidadeDefeito,
 } from '../data/qualidadesDefeitos1E';
 import { type MetaDisciplinaInfo } from '../data/metaDisciplinas';
-import { ModalConfigAtalhosPersonagem } from './ModalConfigAtalhosPersonagem';
 import { ModalExtratoGastosMestre } from './ModalExtratoGastosMestre';
 import { ModalAddHabilidadeSecundaria } from './ModalAddHabilidadeSecundaria';
 import { ModalAtivarDiablerieMestre } from './ModalAtivarDiablerieMestre';
@@ -230,9 +228,6 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
   const [antCustomNome, setAntCustomNome] = useState<string>('');
   const [antNivelInicial, setAntNivelInicial] = useState<number>(1);
   const [modalMetaDisciplinaAberto, setModalMetaDisciplinaAberto] = useState(false);
-
-  // Modal de Configuração de Atalhos do Card
-  const [modalAtalhosAberto, setModalAtalhosAberto] = useState(false);
 
   // Modal de Edição de História e Biografia do Personagem
   const [modalHistoriaAberto, setModalHistoriaAberto] = useState(false);
@@ -2807,122 +2802,120 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                 </button>
               )}
 
-              {/* Opção Exclusiva do Mestre: Reabilitar / Travar Modo de Criação */}
-              {usuarioAtual.role === 'mestre' && ficha.tipo !== 'npc' && (
-                ficha.criacao?.status === 'em_criacao' ? (
-                  <button
-                    type="button"
-                    onClick={handleBloquearModoCriacao}
-                    title="Travar criação e consolidar a ficha no modo de jogo padrão"
-                    className="px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider text-green-300 bg-[#122416] hover:bg-[#1a3821] border border-green-600/70 hover:border-green-500 flex items-center gap-1.5 cursor-pointer transition-all shadow-sm"
-                  >
-                    <CheckCircle className="w-3.5 h-3.5 text-green-400" />
-                    <span>Travar Criação</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleReabrirModoCriacao}
-                    title="Reabilitar o modo de criação para permitir que o jogador altere pontos e distribuição inicial"
-                    className="px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider text-amber-300 bg-[#2b1810] hover:bg-[#422214] border border-amber-600/70 hover:border-amber-500 flex items-center gap-1.5 cursor-pointer transition-all shadow-sm"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Reabrir Modo Criação</span>
-                  </button>
-                )
-              )}
-
-              {/* Controle Exclusivo do Mestre: Liberar / Travar Edição do Cabeçalho e Foto (trava automaticamente ao salvar) */}
-              {usuarioAtual.role === 'mestre' && ficha.criacao?.status !== 'em_criacao' && (
-                <button
-                  type="button"
-                  onClick={handleToggleEdicaoCabecalho}
-                  title={
-                    ficha.edicaoCabecalhoLiberada
-                      ? 'Edição do cabeçalho e foto está liberada (trava automaticamente ao salvar). Clique para travar agora.'
-                      : 'Liberar manualmente a edição do cabeçalho e foto nesta ficha (trava novamente ao salvar).'
-                  }
-                  className={`px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all border shadow-sm ${
-                    ficha.edicaoCabecalhoLiberada
-                      ? 'bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.35)]'
-                      : 'bg-[#2b1810] hover:bg-[#422214] text-amber-200 border-amber-600/70 hover:border-amber-500'
-                  }`}
-                >
-                  {ficha.edicaoCabecalhoLiberada ? (
-                    <Unlock className="w-3.5 h-3.5 text-emerald-300" />
-                  ) : (
-                    <Lock className="w-3.5 h-3.5 text-amber-300" />
+              {/* Botões Exclusivos do Mestre: Reabrir Modo Criação / Travar Criação + Liberar Edição + Liberar Diablerie (NPC) */}
+              {usuarioAtual.role === 'mestre' && (
+                <div className="grid grid-cols-2 gap-1.5 w-full sm:flex sm:w-auto sm:gap-2">
+                  {/* Em ficha de personagem (jogador): Reabrir/Travar Criação ao lado de Liberar Edição */}
+                  {ficha.tipo !== 'npc' && (
+                    ficha.criacao?.status === 'em_criacao' ? (
+                      <button
+                        type="button"
+                        onClick={handleBloquearModoCriacao}
+                        title="Travar criação e consolidar a ficha no modo de jogo padrão"
+                        className="justify-center px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-xs text-[11px] sm:text-xs font-gothic font-bold uppercase tracking-wider text-green-300 bg-[#122416] hover:bg-[#1a3821] border border-green-600/70 hover:border-green-500 flex items-center gap-1.5 cursor-pointer transition-all shadow-sm whitespace-nowrap"
+                      >
+                        <CheckCircle className="w-3.5 h-3.5 text-green-400 shrink-0" />
+                        <span>Travar Criação</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleReabrirModoCriacao}
+                        title="Reabilitar o modo de criação para permitir que o jogador altere pontos e distribuição inicial"
+                        className="justify-center px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-xs text-[11px] sm:text-xs font-gothic font-bold uppercase tracking-wider text-amber-300 bg-[#2b1810] hover:bg-[#422214] border border-amber-600/70 hover:border-amber-500 flex items-center gap-1.5 cursor-pointer transition-all shadow-sm whitespace-nowrap"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span className="sm:hidden">Reabrir Criação</span>
+                        <span className="hidden sm:inline">Reabrir Modo Criação</span>
+                      </button>
+                    )
                   )}
-                  <span>{ficha.edicaoCabecalhoLiberada ? 'Travar Edição' : 'Liberar Edição'}</span>
-                </button>
+
+                  {/* Controle Exclusivo do Mestre: Liberar / Travar Edição do Cabeçalho e Foto (trava automaticamente ao salvar) */}
+                  {ficha.criacao?.status !== 'em_criacao' && (
+                    <button
+                      type="button"
+                      onClick={handleToggleEdicaoCabecalho}
+                      title={
+                        ficha.edicaoCabecalhoLiberada
+                          ? 'Edição do cabeçalho e foto está liberada (trava automaticamente ao salvar). Clique para travar agora.'
+                          : 'Liberar manualmente a edição do cabeçalho e foto nesta ficha (trava novamente ao salvar).'
+                      }
+                      className={`justify-center px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-xs text-[11px] sm:text-xs font-gothic font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all border shadow-sm whitespace-nowrap ${
+                        ficha.edicaoCabecalhoLiberada
+                          ? 'bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.35)]'
+                          : 'bg-[#2b1810] hover:bg-[#422214] text-amber-200 border-amber-600/70 hover:border-amber-500'
+                      }`}
+                    >
+                      {ficha.edicaoCabecalhoLiberada ? (
+                        <Unlock className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                      ) : (
+                        <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      )}
+                      <span>{ficha.edicaoCabecalhoLiberada ? 'Travar Edição' : 'Liberar Edição'}</span>
+                    </button>
+                  )}
+
+                  {/* Controle Exclusivo do Mestre em NPCs: Liberar/Ocultar para Diablerie dos jogadores */}
+                  {isNpc && (
+                    <button
+                      type="button"
+                      onClick={handleToggleDisponivelDiablerie}
+                      title={
+                        isDisponivelParaDiablerie
+                          ? 'NPC visível na lista de alvos de Diablerie para os jogadores escolherem. Clique para ocultar.'
+                          : 'Clique para liberar este NPC na lista de alvos de Diablerie dos jogadores.'
+                      }
+                      className={`justify-center px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-xs text-[11px] sm:text-xs font-gothic font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all border whitespace-nowrap ${
+                        isDisponivelParaDiablerie
+                          ? 'bg-purple-950 text-purple-200 border-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.35)]'
+                          : 'bg-[#1a1014] text-[#a89f91] border-[#3b181b] hover:border-purple-600 hover:text-purple-200'
+                      }`}
+                    >
+                      <span>
+                        🩸 {isDisponivelParaDiablerie ? 'Diablerie Liberada' : 'Liberar Diablerie'}
+                      </span>
+                    </button>
+                  )}
+                </div>
               )}
 
-              {/* Controle Exclusivo do Mestre em NPCs: Liberar/Ocultar como Vítima para Diablerie dos jogadores */}
-              {usuarioAtual.role === 'mestre' && isNpc && (
-                <button
-                  type="button"
-                  onClick={handleToggleDisponivelDiablerie}
-                  title={
-                    isDisponivelParaDiablerie
-                      ? 'NPC visível na lista de alvos de Diablerie para os jogadores escolherem como vítima. Clique para ocultar.'
-                      : 'Clique para liberar este NPC na lista de alvos de Diablerie dos jogadores.'
-                  }
-                  className={`px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all border ${
-                    isDisponivelParaDiablerie
-                      ? 'bg-purple-950 text-purple-200 border-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.35)]'
-                      : 'bg-[#1a1014] text-[#a89f91] border-[#3b181b] hover:border-purple-600 hover:text-purple-200'
-                  }`}
-                >
-                  <span>
-                    🩸 {isDisponivelParaDiablerie ? 'Vítima Diablerie: Liberada' : 'Liberar p/ Diablerie (Vítima)'}
-                  </span>
-                </button>
-              )}
+              {/* Ações Exclusivas do Jogador dono da ficha: Fazer/Encerrar Diablerie + História (lápis) lado a lado */}
+              {usuarioAtual.role !== 'mestre' && podeEditar && (
+                <div className="grid grid-cols-2 gap-1.5 w-full sm:flex sm:w-auto sm:gap-2">
+                  {ficha.diablerieAtiva ? (
+                    <button
+                      type="button"
+                      onClick={handleEncerrarDiablerie}
+                      title="Encerrar Noite de Diablerie (remove bônus temporários e registra troféu permanente)"
+                      className="justify-center px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-xs text-[11px] sm:text-xs font-gothic font-bold uppercase tracking-wider text-purple-200 bg-purple-950 hover:bg-purple-900 border border-purple-500 flex items-center gap-1.5 cursor-pointer transition-all shadow-[0_0_10px_rgba(168,85,247,0.35)] whitespace-nowrap"
+                    >
+                      <Skull className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                      <span>Encerrar Diablerie</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setModalDiablerieMestreAberto(true)}
+                      title="Consumir outro Cainita em Noite de Diablerie nesta ficha"
+                      className="justify-center px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-xs text-[11px] sm:text-xs font-gothic font-bold uppercase tracking-wider text-purple-200 bg-[#23102b] hover:bg-purple-900 border border-purple-700/80 flex items-center gap-1.5 cursor-pointer transition-all shadow-sm whitespace-nowrap"
+                    >
+                      <Skull className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                      <span>Fazer Diablerie</span>
+                    </button>
+                  )}
 
-              {/* Controle de Diablerie: Ativar / Encerrar Noite de Diablerie (Mestre e Jogador dono da ficha) */}
-              {podeEditar && (
-                ficha.diablerieAtiva ? (
                   <button
                     type="button"
-                    onClick={handleEncerrarDiablerie}
-                    title="Encerrar Noite de Diablerie (remove bônus temporários e registra troféu permanente)"
-                    className="px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider text-purple-200 bg-purple-950 hover:bg-purple-900 border border-purple-500 flex items-center gap-1.5 cursor-pointer transition-all shadow-[0_0_10px_rgba(168,85,247,0.35)]"
+                    onClick={handleAbrirModalHistoria}
+                    title="Escrever ou atualizar a história deste personagem"
+                    className="justify-center px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-xs text-[11px] sm:text-xs font-gothic font-bold uppercase tracking-wider text-white bg-[#8b0000] hover:bg-[#a30d12] border border-[#ef4444]/60 flex items-center gap-1.5 cursor-pointer transition-all shadow-[0_0_8px_rgba(239,68,68,0.3)] whitespace-nowrap"
                   >
-                    <Skull className="w-3.5 h-3.5 text-purple-300" />
-                    <span>Encerrar Diablerie</span>
+                    <Pencil className="w-3.5 h-3.5 text-[#d4af37] shrink-0" />
+                    <span>História</span>
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setModalDiablerieMestreAberto(true)}
-                    title="Consumir outro Cainita em Noite de Diablerie nesta ficha"
-                    className="px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider text-purple-200 bg-[#23102b] hover:bg-purple-900 border border-purple-700/80 flex items-center gap-1.5 cursor-pointer transition-all shadow-sm"
-                  >
-                    <Skull className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Fazer Diablerie</span>
-                  </button>
-                )
+                </div>
               )}
-
-              <button
-                type="button"
-                onClick={handleAbrirModalHistoria}
-                title="Escrever ou atualizar a história deste personagem"
-                className="px-2.5 py-1.5 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider text-white bg-[#8b0000] hover:bg-[#a30d12] border border-[#ef4444]/60 flex items-center gap-1.5 cursor-pointer transition-all shadow-[0_0_8px_rgba(239,68,68,0.3)]"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-[#d4af37]" />
-                <span>{ficha.biografia?.historia?.trim() ? 'Editar História' : 'Incluir História'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setModalAtalhosAberto(true)}
-                title="Configurar os atalhos exibidos no card resumido do Dashboard"
-                className="px-2.5 py-1.5 rounded-xs text-xs font-semibold text-[#d4af37] hover:text-white bg-[#1a1014] hover:bg-[#8b0000] border border-[#522228] hover:border-[#8b0000] flex items-center gap-1.5 cursor-pointer transition-all shadow-sm"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Atalhos do Card</span>
-              </button>
             </div>
           )}
         </div>
@@ -5891,7 +5884,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                       className="px-3 py-1.5 bg-[#8b0000] hover:bg-[#a30d12] text-white text-xs font-gothic font-bold uppercase tracking-wider rounded-xs cursor-pointer flex items-center gap-1.5 shadow-[0_0_10px_rgba(239,68,68,0.35)] transition-all"
                     >
                       <Pencil className="w-3.5 h-3.5 text-[#d4af37]" />
-                      <span>{ficha.biografia?.historia?.trim() ? 'Editar História' : 'Incluir História'}</span>
+                      <span>História</span>
                     </button>
                   )}
                 </div>
@@ -5910,7 +5903,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         className="text-xs font-semibold text-[#ef4444] hover:text-[#d4af37] flex items-center gap-1 cursor-pointer transition-colors"
                       >
                         <Pencil className="w-3 h-3" />
-                        <span>{ficha.biografia?.historia?.trim() ? 'Editar História' : 'Incluir História'}</span>
+                        <span>História</span>
                       </button>
                     )}
                   </div>
@@ -5936,8 +5929,8 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                           onClick={handleAbrirModalHistoria}
                           className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#8b0000] hover:bg-[#a30d12] text-white text-xs font-gothic font-bold uppercase tracking-wider rounded-xs cursor-pointer shadow-lg hover:shadow-[0_0_15px_rgba(239,68,68,0.4)] transition-all"
                         >
-                          <Plus className="w-4 h-4 text-[#d4af37]" />
-                          <span>Incluir História</span>
+                          <Pencil className="w-3.5 h-3.5 text-[#d4af37]" />
+                          <span>História</span>
                         </button>
                       )}
                     </div>
@@ -6544,25 +6537,6 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
             </div>
           </div>
         </div>
-      )}
-      {/* Modal de Configuração de Atalhos do Card Resumido */}
-      {modalAtalhosAberto && (
-        <ModalConfigAtalhosPersonagem
-          personagem={ficha}
-          configMesa={configMesa}
-          onSalvar={(novosAtalhos) => {
-            updateFicha((prev) => ({
-              ...prev,
-              atalhosCard: novosAtalhos,
-            }));
-            onSalvar({
-              ...ficha,
-              atalhosCard: novosAtalhos,
-            });
-            setModalAtalhosAberto(false);
-          }}
-          onFechar={() => setModalAtalhosAberto(false)}
-        />
       )}
 
       {/* MODAL DE EDIÇÃO DE QUALIDADE / DEFEITO (EXCLUSIVO MESTRE) */}
