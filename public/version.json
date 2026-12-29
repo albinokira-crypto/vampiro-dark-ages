@@ -1,6 +1,6 @@
 {
-    "version":  "v1.48.0",
-    "versionCode":  1480,
-    "updatedAt":  "2026-12-29T00:02:00.000Z",
-    "changelog":  "feat(ficha-mobile): adiciona menu com 12 abas e aba solo Vitalidade exclusivamente no celular (mantendo as 5 abas originais no computador), modal de poderes/testes por Disciplina possuída e trilha completa com 10 quadrados na Força de Vontade"
+    "version":  "v1.49.0",
+    "versionCode":  1490,
+    "updatedAt":  "2026-12-29T00:19:00.000Z",
+    "changelog":  "feat(disciplinas-mobile): exibe bolinhas interativas diretamente na aba mobile 6. Disciplinas para compra/evolução com XP (ou pontos iniciais), mantendo o acesso rápido ao modal de poderes, testes e efeitos"
 }

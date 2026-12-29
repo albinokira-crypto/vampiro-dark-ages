@@ -3955,13 +3955,16 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
                 )}
 
-                {/* Celular — Aba 6: Disciplinas como botões abrindo modal com níveis possuídos, testes e efeitos */}
+                {/* Celular — Aba 6: Disciplinas com bolinhas para compra/edição e botão para abrir níveis, testes e efeitos */}
                 {abaMobile === 'disciplinas' && (
                   <div className="md:hidden space-y-3 mb-2">
-                    <div className="flex items-center justify-between border-b border-[#3b181b] pb-2 gap-2">
-                      <h3 className="text-lg font-gothic font-bold text-[#d4af37] tracking-wider uppercase">
-                        Disciplinas
-                      </h3>
+                    <div className="flex items-center justify-between border-b border-[#3b181b] pb-2 gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-lg font-gothic font-bold text-[#d4af37] tracking-wider uppercase">
+                          Disciplinas
+                        </h3>
+                        {isEmCriacao && renderBadgePontos(gastosDisciplinas, maxDisciplinas, 'Inicial', 5)}
+                      </div>
                       {podeEditar && (
                         <button
                           type="button"
@@ -3973,48 +3976,147 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                       )}
                     </div>
                     <p className="text-xs text-[#a89f91]">
-                      Toque em uma Disciplina para abrir os níveis que o personagem possui, testes e efeitos:
+                      Toque no nome ou em <strong>Poderes</strong> para ver os níveis possuídos, testes e efeitos; use as bolinhas para comprar ou ajustar níveis.
                     </p>
-                    {disciplinasExibidas.filter((d) => d.nivelEfetivo > 0).length === 0 ? (
+                    {disciplinasExibidas.length === 0 ? (
                       <div className="bg-[#140e11] border border-[#2d1217] rounded-sm p-4 text-xs text-[#8e8273] italic text-center">
-                        Nenhuma Disciplina com nível ativo registrada ainda.
+                        Nenhuma Disciplina registrada ainda. Use &ldquo;Adicionar&rdquo; ou escolha um Clã no cabeçalho.
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 gap-2">
-                        {disciplinasExibidas
-                          .filter((d) => d.nivelEfetivo > 0)
-                          .map((disc) => (
-                            <button
+                      <div className="grid grid-cols-1 gap-2.5">
+                        {disciplinasExibidas.map((disc) => {
+                          const claEncontrado = CLAS_DARK_AGES_1E.find(
+                            (c) => c.nome.toLowerCase() === (ficha.cla || '').toLowerCase()
+                          );
+                          const isClan =
+                            ficha.criacao?.disciplinasPrimariasIds?.includes(disc.id) ||
+                            (claEncontrado &&
+                              claEncontrado.disciplinas.some(
+                                (cd) => cd.toLowerCase() === disc.nome.toLowerCase()
+                              ));
+                          const maxDiscEfetivo = Math.max(maxBolinhasTraço, disc.nivelEfetivo);
+                          const podeVerPoderes = disc.nivelEfetivo > 0;
+
+                          return (
+                            <div
                               key={`btn_disc_mob_${disc.id}`}
-                              type="button"
-                              onClick={() =>
-                                setDisciplinaModalAtiva({
-                                  nome: disc.nome,
-                                  nivelEfetivo: disc.nivelEfetivo,
-                                  nivelPermanente: disc.nivelPermanente,
-                                })
-                              }
-                              className={`w-full rounded-sm p-3.5 border text-left flex items-center justify-between gap-2 cursor-pointer transition-all ${
+                              className={`w-full rounded-sm p-3 border space-y-2.5 transition-all ${
                                 disc.temBonusDiablerie
-                                  ? 'bg-[#1f102b] border-purple-500 hover:border-[#d4af37]'
-                                  : 'bg-[#1c1018] border-purple-700/70 hover:border-[#d4af37]'
+                                  ? 'bg-[#1f102b] border-purple-500'
+                                  : 'bg-[#1c1018] border-purple-700/70'
                               }`}
                             >
-                              <div className="min-w-0">
-                                <span className="text-sm font-gothic font-bold text-white block truncate">
-                                  {disc.nome}
-                                </span>
-                                {disc.temBonusDiablerie && (
-                                  <span className="text-[10px] text-purple-300 font-mono">
-                                    Permanente: {disc.nivelPermanente} • Diablerie ativa
+                              <div className="flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  disabled={!podeVerPoderes}
+                                  onClick={() =>
+                                    podeVerPoderes &&
+                                    setDisciplinaModalAtiva({
+                                      nome: disc.nome,
+                                      nivelEfetivo: disc.nivelEfetivo,
+                                      nivelPermanente: disc.nivelPermanente,
+                                    })
+                                  }
+                                  className={`flex-1 min-w-0 flex items-center gap-2 text-left ${
+                                    podeVerPoderes ? 'cursor-pointer' : 'cursor-default'
+                                  }`}
+                                >
+                                  {disc.isTemporaria ? (
+                                    <span className="px-1.5 py-0.5 text-[9px] uppercase font-bold rounded-xs shrink-0 text-purple-200 bg-purple-950 border border-purple-600">
+                                      🩸 Diablerie
+                                    </span>
+                                  ) : (
+                                    <span
+                                      className={`px-1.5 py-0.5 text-[9px] uppercase font-bold rounded-xs shrink-0 ${
+                                        isClan
+                                          ? 'text-[#d4af37] bg-[#2b1016] border border-[#5a1e26]'
+                                          : 'text-[#8e8273] bg-[#1b1216] border border-[#3b181b]'
+                                      }`}
+                                    >
+                                      {isClan ? 'Clã' : 'Outra'}
+                                    </span>
+                                  )}
+                                  <span className="text-sm font-gothic font-bold text-white truncate">
+                                    {disc.nome}
+                                  </span>
+                                </button>
+
+                                {podeVerPoderes ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setDisciplinaModalAtiva({
+                                        nome: disc.nome,
+                                        nivelEfetivo: disc.nivelEfetivo,
+                                        nivelPermanente: disc.nivelPermanente,
+                                      })
+                                    }
+                                    className="px-2 py-0.5 rounded-xs bg-purple-950 hover:bg-purple-900 border border-purple-600 hover:border-[#d4af37] text-purple-200 font-mono text-[11px] font-bold shrink-0 cursor-pointer transition-colors"
+                                  >
+                                    Poderes • Nv. {disc.nivelEfetivo}
+                                  </button>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-xs bg-[#140d11] border border-[#3b181b] text-[#8e8273] font-mono text-[10px] shrink-0">
+                                    Nv. 0
                                   </span>
                                 )}
                               </div>
-                              <span className="px-2.5 py-1 rounded-xs bg-purple-950 border border-purple-600 text-purple-200 font-mono text-xs font-bold shrink-0">
-                                Nv. {disc.nivelEfetivo}
-                              </span>
-                            </button>
-                          ))}
+
+                              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10">
+                                <div className="flex flex-col gap-0.5">
+                                  <Bolinhas
+                                    valor={disc.nivel}
+                                    valorTemporario={disc.temBonusDiablerie ? disc.nivelEfetivo : undefined}
+                                    valorInicial={valoresIniciais.getDisciplina(disc.id || disc.nome)}
+                                    destacarBonus={deveDestacarBonus}
+                                    max={maxDiscEfetivo}
+                                    min={0}
+                                    tamanho="sm"
+                                    onChange={
+                                      disc.isTemporaria
+                                        ? undefined
+                                        : (v) => handleEditarDisciplina(disc.id, 'nivel', v)
+                                    }
+                                    onClickTemporario={
+                                      ficha.diablerieAtiva
+                                        ? () => setModalAbsorverDiablerieAberto(true)
+                                        : undefined
+                                    }
+                                    readonly={disc.isTemporaria || !podeEditar}
+                                  />
+                                  {disc.temBonusDiablerie && (
+                                    <span className="text-[10px] text-purple-300 font-mono">
+                                      Permanente: {disc.nivelPermanente} • Diablerie ativa
+                                    </span>
+                                  )}
+                                </div>
+
+                                {disc.isTemporaria ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setModalAbsorverDiablerieAberto(true)}
+                                    className="px-2 py-0.5 bg-purple-900/80 hover:bg-purple-800 border border-purple-500 text-purple-100 rounded-xs text-[10px] font-bold uppercase cursor-pointer shrink-0"
+                                    title="Comprar esta disciplina permanentemente com XP (regra Pontos Bônus)"
+                                  >
+                                    XP
+                                  </button>
+                                ) : (
+                                  podeEditar && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoverDisciplina(disc.id)}
+                                      className="text-[#8e8273] hover:text-[#ef4444] transition-colors p-1 cursor-pointer shrink-0"
+                                      title="Remover Disciplina"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
