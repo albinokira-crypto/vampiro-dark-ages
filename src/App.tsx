@@ -26,6 +26,8 @@ export function App() {
     storageService.getUsuarioAtual()
   );
   const [personagemAtivoId, setPersonagemAtivoId] = useState<string | null>(null);
+  const [modoVisaoJogador, setModoVisaoJogador] = useState(false);
+  const [simularComoDono, setSimularComoDono] = useState(true);
   const [modalConfigMestreAberto, setModalConfigMestreAberto] = useState(false);
   const [modalPaletaAberto, setModalPaletaAberto] = useState(false);
   const [modalSairAberto, setModalSairAberto] = useState(false);
@@ -107,6 +109,8 @@ export function App() {
     storageService.logout();
     setUsuarioAtual(null);
     setPersonagemAtivoId(null);
+    setModoVisaoJogador(false);
+    setSimularComoDono(true);
   };
 
   const forcarScrollTopo = () => {
@@ -128,8 +132,30 @@ export function App() {
     };
   }, [personagemAtivoId]);
 
+  const isMestreReal = usuarioAtual?.role === 'mestre';
+  const visaoJogadorAtiva = Boolean(isMestreReal && modoVisaoJogador);
+  const usuarioEfetivo: User | null = usuarioAtual
+    ? visaoJogadorAtiva
+      ? { ...usuarioAtual, role: 'jogador' }
+      : usuarioAtual
+    : null;
+
+  const handleAlternarVisao = () => {
+    if (!usuarioAtual || usuarioAtual.role !== 'mestre') return;
+    setModalConfigMestreAberto(false);
+    const indoParaJogador = !modoVisaoJogador;
+    if (indoParaJogador && personagemAtivoId) {
+      const alvo = storageService.getPersonagem(personagemAtivoId, usuarioAtual);
+      const visaoJogador: User = { ...usuarioAtual, role: 'jogador' };
+      if (!alvo || storageService.isFichaRestritaAoMestre(alvo, visaoJogador)) {
+        setPersonagemAtivoId(null);
+      }
+    }
+    setModoVisaoJogador(indoParaJogador);
+  };
+
   const handleAbrirFicha = (id: string) => {
-    const p = storageService.getPersonagem(id, usuarioAtual);
+    const p = storageService.getPersonagem(id, usuarioEfetivo);
     if (!p) {
       alert('Acesso restrito: Esta ficha é exclusiva do Narrador ou não foi encontrada.');
       return;
@@ -140,8 +166,11 @@ export function App() {
   };
 
   const handleCriarNovo = (tipo: 'jogador' | 'npc') => {
-    if (!usuarioAtual) return;
-    if (tipo === 'npc' && usuarioAtual.role !== 'mestre') return;
+    if (!usuarioAtual || !usuarioEfetivo) return;
+    if (tipo === 'npc' && usuarioEfetivo.role !== 'mestre') return;
+    if (visaoJogadorAtiva) {
+      setModoVisaoJogador(false);
+    }
     const novo = storageService.criarNovoPersonagem(usuarioAtual, tipo);
     pushVampiroHistoryEntry();
     setPersonagemAtivoId(novo.id);
@@ -236,19 +265,46 @@ export function App() {
   }
 
   const personagemAtivo = personagemAtivoId
-    ? storageService.getPersonagem(personagemAtivoId, usuarioAtual)
+    ? storageService.getPersonagem(personagemAtivoId, usuarioEfetivo)
+    : null;
+
+  const usuarioFicha: User | null = usuarioEfetivo
+    ? visaoJogadorAtiva &&
+      simularComoDono &&
+      personagemAtivo &&
+      personagemAtivo.tipo === 'jogador'
+      ? {
+          ...usuarioEfetivo,
+          id: personagemAtivo.usuarioId,
+          nome:
+            personagemAtivo.usuarioNome ||
+            personagemAtivo.jogador ||
+            usuarioEfetivo.nome,
+          role: 'jogador',
+        }
+      : usuarioEfetivo
     : null;
 
   return (
     <div className="min-h-screen bg-[#070506] text-[#ded6cb] selection:bg-[#8b0000] selection:text-white flex flex-col font-body">
       <Navbar
-        usuarioAtual={usuarioAtual}
+        usuarioAtual={usuarioEfetivo!}
         onVoltarDashboard={handleVoltarDashboard}
         onAbrirConfigMestre={() => setModalConfigMestreAberto(true)}
         onAbrirPaletaCores={() => setModalPaletaAberto(true)}
         onLogout={handleLogout}
         emFicha={!!personagemAtivoId}
         novaVersaoDisponivel={novaVersaoDisponivel}
+        podeAlternarVisao={isMestreReal}
+        visaoJogadorAtiva={visaoJogadorAtiva}
+        onAlternarVisao={handleAlternarVisao}
+        podeSimularDono={Boolean(
+          visaoJogadorAtiva &&
+            personagemAtivo &&
+            personagemAtivo.tipo === 'jogador'
+        )}
+        simularComoDono={simularComoDono}
+        onAlternarSimularDono={() => setSimularComoDono((prev) => !prev)}
       />
 
       <main className="flex-1" style={{ overflowX: 'clip' }}>
@@ -256,17 +312,17 @@ export function App() {
           triggerKey={personagemAtivo ? personagemAtivo.id : 'dashboard'}
           variant="tab"
         >
-          {personagemAtivo ? (
+          {personagemAtivo && usuarioFicha ? (
             <FichaPersonagem
               key={personagemAtivo.id}
               personagem={personagemAtivo}
-              usuarioAtual={usuarioAtual}
+              usuarioAtual={usuarioFicha}
               onSalvar={handleSalvarFicha}
               onVoltar={handleVoltarDashboard}
             />
           ) : (
             <Dashboard
-              usuarioAtual={usuarioAtual}
+              usuarioAtual={usuarioEfetivo!}
               onAbrirFicha={handleAbrirFicha}
               onCriarNovo={handleCriarNovo}
               onAbrirConfigMestre={() => setModalConfigMestreAberto(true)}
@@ -276,7 +332,7 @@ export function App() {
       </main>
 
       {/* Modal de Configurações da Crônica e Equipamentos (Exclusivo do Mestre) */}
-      {modalConfigMestreAberto && usuarioAtual.role === 'mestre' && (
+      {modalConfigMestreAberto && isMestreReal && !visaoJogadorAtiva && (
         <PainelConfigMestre onFechar={() => setModalConfigMestreAberto(false)} />
       )}
 

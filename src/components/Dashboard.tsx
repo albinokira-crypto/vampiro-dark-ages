@@ -100,6 +100,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
   };
 
   useEffect(() => {
+    setPersonagens(storageService.getPersonagensDoUsuario(usuarioAtual));
+    setAbaMestre('fichas');
+    setFiltroTipo(usuarioAtual.role === 'mestre' ? 'npcs' : 'meus');
+    setAbaPrincipal((prev) => {
+      if (usuarioAtual.role === 'jogador' && (prev === 'bestiario' || prev === 'cronica')) {
+        return 'fichas';
+      }
+      if (usuarioAtual.role === 'mestre' && prev === 'tabela_xp') {
+        return 'fichas';
+      }
+      return prev;
+    });
+  }, [usuarioAtual.role]);
+
+  useEffect(() => {
     sincronizar();
 
     const intervalo = setInterval(() => sincronizar(true), 15000);

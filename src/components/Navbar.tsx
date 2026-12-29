@@ -10,6 +10,8 @@ import {
   Check,
   RefreshCw,
   Palette,
+  Eye,
+  Crown,
 } from 'lucide-react';
 import { InstaladorPWA } from './InstaladorPWA';
 import { APP_VERSION } from '../config/version';
@@ -24,6 +26,12 @@ interface NavbarProps {
   onLogout?: () => void;
   emFicha?: boolean;
   novaVersaoDisponivel?: string | null;
+  podeAlternarVisao?: boolean;
+  visaoJogadorAtiva?: boolean;
+  onAlternarVisao?: () => void;
+  podeSimularDono?: boolean;
+  simularComoDono?: boolean;
+  onAlternarSimularDono?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -34,6 +42,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   onLogout,
   emFicha = false,
   novaVersaoDisponivel = null,
+  podeAlternarVisao = false,
+  visaoJogadorAtiva = false,
+  onAlternarVisao,
+  podeSimularDono = false,
+  simularComoDono = true,
+  onAlternarSimularDono,
 }) => {
   const [menuAberto, setMenuAberto] = useState(false);
   const [copiado, setCopiado] = useState(false);
@@ -212,6 +226,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             />
           </label>
 
+          {/* Botão rápido para alternar visão (EXCLUSIVO do perfil Mestre) */}
+          {podeAlternarVisao && onAlternarVisao && !visaoJogadorAtiva && (
+            <button
+              type="button"
+              onClick={onAlternarVisao}
+              title="Alternar para visão de Jogador"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#1e1317] hover:bg-[#2e1c22] border border-[#d4af37]/60 text-xs font-semibold text-[#d4af37] hover:text-white rounded-xs cursor-pointer transition-colors"
+            >
+              <Eye className="w-3.5 h-3.5 text-[#d4af37]" />
+              <span className="hidden lg:inline">Ver Jogador</span>
+            </button>
+          )}
+
           {/* Dropdown de Troca de Usuário / Perfil */}
           <div className="relative">
             <button
@@ -243,6 +270,35 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </p>
                 </div>
 
+                {podeAlternarVisao && onAlternarVisao && (
+                  <div className="p-1 border-b border-[#251419]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuAberto(false);
+                        onAlternarVisao();
+                      }}
+                      className={`w-full text-left px-2 py-1.5 text-xs rounded-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
+                        visaoJogadorAtiva
+                          ? 'text-[#d4af37] bg-[#241a0a] hover:bg-[#33240d] font-bold'
+                          : 'text-[#d4af37] hover:bg-[#251419]'
+                      }`}
+                    >
+                      {visaoJogadorAtiva ? (
+                        <>
+                          <Crown className="w-3.5 h-3.5 text-[#d4af37]" />
+                          <span>Voltar ao Mestre</span>
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="w-3.5 h-3.5 text-[#d4af37]" />
+                          <span>Ver como Jogador</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+
                 {onLogout && (
                   <div className="p-1">
                     <button
@@ -263,6 +319,61 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Faixa de retorno rápido quando o Mestre está pré-visualizando como Jogador */}
+      {podeAlternarVisao && visaoJogadorAtiva && onAlternarVisao && (
+        <div className="max-w-7xl mx-auto mt-2 pt-2 border-t border-[#d4af37]/40 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[11px] text-[#f3d87c] font-semibold">
+            <Eye className="w-3.5 h-3.5 text-[#d4af37] shrink-0" />
+            <span className="hidden sm:inline">Pré-visualização ativa: você está vendo como Jogador</span>
+            <span className="sm:hidden">Visão: Jogador</span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {podeSimularDono && onAlternarSimularDono && (
+              <div className="inline-flex rounded-xs border border-[#522228] overflow-hidden text-[10px] font-bold uppercase tracking-wider">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!simularComoDono) onAlternarSimularDono();
+                  }}
+                  title="Ver a ficha como o jogador dono vê (pode editar e salvar)"
+                  className={`px-2 py-1 cursor-pointer transition-colors ${
+                    simularComoDono
+                      ? 'bg-[#8b0000] text-white'
+                      : 'bg-[#181115] text-[#a89f91] hover:text-white'
+                  }`}
+                >
+                  Dono
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (simularComoDono) onAlternarSimularDono();
+                  }}
+                  title="Ver a ficha como outro jogador vê (somente leitura)"
+                  className={`px-2 py-1 cursor-pointer transition-colors ${
+                    !simularComoDono
+                      ? 'bg-[#8b0000] text-white'
+                      : 'bg-[#181115] text-[#a89f91] hover:text-white'
+                  }`}
+                >
+                  Visitante
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={onAlternarVisao}
+              className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#d4af37] hover:bg-[#e8c552] text-black text-[10px] font-gothic font-bold uppercase tracking-wider rounded-xs cursor-pointer transition-colors"
+            >
+              <Crown className="w-3 h-3" />
+              <span>Voltar ao Mestre</span>
+            </button>
+          </div>
+        </div>
+      )}
     </header>
   );
 };
