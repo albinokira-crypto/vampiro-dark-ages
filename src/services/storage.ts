@@ -105,6 +105,7 @@ export const CONFIGURACAO_MESA_PADRAO: ConfiguracaoMesa = {
   tabelasTestes: TABELAS_TESTES_PADRAO_1E,
   overridesTestesDisciplinas: {},
   personagensSessaoIds: [],
+  personagensMissaoIds: [],
   bestiarioAtivos: [],
 };
 
@@ -830,11 +831,21 @@ export const storageService = {
     await registrarSalvamentoPendente(req);
   },
 
-  async salvarJogadoresSessao(personagensSessaoIds: string[]): Promise<ConfiguracaoMesa> {
+  async salvarJogadoresSessao(
+    personagensSessaoIds: string[],
+    personagensMissaoIds?: string[]
+  ): Promise<ConfiguracaoMesa> {
     const config = this.getConfiguracaoMesa();
     const atualizado: ConfiguracaoMesa = {
       ...config,
       personagensSessaoIds: Array.from(new Set(personagensSessaoIds)),
+      personagensMissaoIds: Array.from(
+        new Set(
+          personagensMissaoIds !== undefined
+            ? personagensMissaoIds
+            : config.personagensMissaoIds || []
+        )
+      ),
     };
     await this.salvarConfiguracaoMesa(atualizado);
     return atualizado;

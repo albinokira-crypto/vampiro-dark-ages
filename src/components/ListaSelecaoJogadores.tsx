@@ -7,6 +7,9 @@ interface ListaSelecaoJogadoresProps {
   selecionadosIds: string[];
   onAlterarSelecionados: (novosIds: string[]) => void;
   deltaXPPreview?: number;
+  getDeltaXPPreview?: (personagemId: string) => number;
+  bloqueadosIds?: string[];
+  getBadgePersonagem?: (personagemId: string) => string | null;
   mostrarSaldo?: boolean;
   titulo?: string;
 }
@@ -16,10 +19,14 @@ export const ListaSelecaoJogadores: React.FC<ListaSelecaoJogadoresProps> = ({
   selecionadosIds,
   onAlterarSelecionados,
   deltaXPPreview = 0,
+  getDeltaXPPreview,
+  bloqueadosIds = [],
+  getBadgePersonagem,
   mostrarSaldo = false,
   titulo = 'Jogadores da Crônica',
 }) => {
   const [busca, setBusca] = useState('');
+  const bloqueadosSet = useMemo(() => new Set(bloqueadosIds), [bloqueadosIds]);
 
   const todosPersonagensIds = useMemo(
     () => grupos.flatMap((g) => g.personagens.map((p) => p.id)),
@@ -41,11 +48,13 @@ export const ListaSelecaoJogadores: React.FC<ListaSelecaoJogadoresProps> = ({
   }, [grupos, busca]);
 
   const todosMarcados =
-    todosPersonagensIds.length > 0 && selecionadosIds.length === todosPersonagensIds.length;
+    todosPersonagensIds.length > 0 &&
+    todosPersonagensIds.every((id) => selecionadosIds.includes(id) || bloqueadosSet.has(id));
 
   const toggleTodos = () => {
+    const fixos = todosPersonagensIds.filter((id) => bloqueadosSet.has(id));
     if (todosMarcados) {
-      onAlterarSelecionados([]);
+      onAlterarSelecionados(fixos);
     } else {
       onAlterarSelecionados(todosPersonagensIds);
     }
@@ -54,10 +63,12 @@ export const ListaSelecaoJogadores: React.FC<ListaSelecaoJogadoresProps> = ({
   const toggleGrupoJogador = (grupo: GrupoJogadorPersonagens) => {
     if (grupo.personagens.length === 0) return;
     const idsGrupo = grupo.personagens.map((p) => p.id);
-    const todosDoGrupoMarcados = idsGrupo.every((id) => selecionadosIds.includes(id));
+    const idsEditaveis = idsGrupo.filter((id) => !bloqueadosSet.has(id));
+    if (idsEditaveis.length === 0) return;
+    const todosEditaveisMarcados = idsEditaveis.every((id) => selecionadosIds.includes(id));
 
-    if (todosDoGrupoMarcados) {
-      onAlterarSelecionados(selecionadosIds.filter((id) => !idsGrupo.includes(id)));
+    if (todosEditaveisMarcados) {
+      onAlterarSelecionados(selecionadosIds.filter((id) => !idsEditaveis.includes(id)));
     } else {
       const conjunto = new Set([...selecionadosIds, ...idsGrupo]);
       onAlterarSelecionados(Array.from(conjunto));
@@ -65,6 +76,7 @@ export const ListaSelecaoJogadores: React.FC<ListaSelecaoJogadoresProps> = ({
   };
 
   const togglePersonagem = (personagemId: string) => {
+    if (bloqueadosSet.has(personagemId)) return;
     if (selecionadosIds.includes(personagemId)) {
       onAlterarSelecionados(selecionadosIds.filter((id) => id !== personagemId));
     } else {
@@ -74,8 +86,17 @@ export const ListaSelecaoJogadores: React.FC<ListaSelecaoJogadoresProps> = ({
 
   const jogadoresComSelecao = useMemo(
     () =>
-      grupos.filter((g) => g.personagens.some((p) => selecionadosIds.includes(p.id))).length,
-    [grupos, selecionadosIds]
+      grupos.filter((g) =>
+        g.personagens.some((p) => selecionadosIds.includes(p.id) || bloqueadosSet.has(p.id))
+      ).length,
+    [grupos, selecionadosIds, bloqueadosSet]
+  );
+
+  const totalSelecionadosUnicos = useMemo(
+    () =>
+      todosPersonagensIds.filter((id) => selecionadosIds.includes(id) || bloqueadosSet.has(id))
+        .length,
+    [todosPersonagensIds, selecionadosIds, bloqueadosSet]
   );
 
   return (
@@ -84,7 +105,7 @@ export const ListaSelecaoJogadores: React.FC<ListaSelecaoJogadoresProps> = ({
         <span className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] flex items-center gap-1.5">
           <Users className="w-3.5 h-3.5 text-[#ef4444]" />
           <span>
-            {titulo} ({jogadoresComSelecao} jog. • {selecionadosIds.length}/{todosPersonagensIds.length} fichas)
+            {titulo} ({jogadoresComSelecao} jog. • {totalSelecionadosUnicos}/{todosPersonagensIds.length} fichas)
           </span>
         </span>
         {todosPersonagensIds.length > 0 && (
@@ -119,9 +140,11 @@ export const ListaSelecaoJogadores: React.FC<ListaSelecaoJogadoresProps> = ({
         ) : (
           gruposFiltrados.map((grupo) => {
             const qtdChars = grupo.personagens.length;
-            const marcadosNoGrupo = grupo.personagens.filter((p) =>
-              selecionadosIds.includes(p.id)
+            const marcadosNoGrupo = grupo.personagens.filter(
+              (p) => selecionadosIds.includes(p.id) || bloqueadosSet.has(p.id)
             ).length;
+            const todosBloqueadosNoGrupo =
+              qtdChars > 0 && grupo.personagens.every((p) => bloqueadosSet.has(p.id));
             const todosMarcadosNoGrupo = qtdChars > 0 && marcadosNoGrupo === qtdChars;
             const parcialmenteMarcado = marcadosNoGrupo > 0 && marcadosNoGrupo < qtdChars;
             const algumMarcado = marcadosNoGrupo > 0;
@@ -140,10 +163,10 @@ export const ListaSelecaoJogadores: React.FC<ListaSelecaoJogadoresProps> = ({
                 {/* Cabeçalho com o NOME DO JOGADOR em destaque */}
                 <button
                   type="button"
-                  disabled={qtdChars === 0}
+                  disabled={qtdChars === 0 || todosBloqueadosNoGrupo}
                   onClick={() => toggleGrupoJogador(grupo)}
                   className={`w-full text-left p-2.5 flex items-center justify-between gap-3 ${
-                    qtdChars > 0 ? 'cursor-pointer' : 'cursor-not-allowed'
+                    qtdChars > 0 && !todosBloqueadosNoGrupo ? 'cursor-pointer' : 'cursor-not-allowed'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -181,12 +204,16 @@ export const ListaSelecaoJogadores: React.FC<ListaSelecaoJogadoresProps> = ({
                 {qtdChars > 0 && (
                   <div className="px-3 pb-2.5 pt-0.5 space-y-1 border-t border-[#2d1217]/70">
                     {grupo.personagens.map((p) => {
-                      const charMarcado = selecionadosIds.includes(p.id);
+                      const charBloqueado = bloqueadosSet.has(p.id);
+                      const charMarcado = selecionadosIds.includes(p.id) || charBloqueado;
+                      const deltaItem = getDeltaXPPreview ? getDeltaXPPreview(p.id) : deltaXPPreview;
+                      const badgeTexto = getBadgePersonagem ? getBadgePersonagem(p.id) : null;
                       const saldoAtual = Number(p.xp?.atual) || 0;
-                      const saldoPrevisto = Math.max(0, saldoAtual + deltaXPPreview);
+                      const saldoPrevisto = Math.max(0, saldoAtual + deltaItem);
 
                       // Se o jogador tiver apenas 1 personagem, clicar no bloco também acompanha o jogador automaticamente
                       const onClickPersonagem = () => {
+                        if (charBloqueado) return;
                         if (qtdChars === 1) {
                           toggleGrupoJogador(grupo);
                         } else {
@@ -198,7 +225,9 @@ export const ListaSelecaoJogadores: React.FC<ListaSelecaoJogadoresProps> = ({
                         <div
                           key={p.id}
                           onClick={onClickPersonagem}
-                          className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-xs cursor-pointer transition-colors ${
+                          className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-xs transition-colors ${
+                            charBloqueado ? 'cursor-default' : 'cursor-pointer'
+                          } ${
                             charMarcado
                               ? 'bg-[#2a141c] text-[#ded6cb]'
                               : 'bg-[#120b0f]/70 text-[#8e8273] hover:text-[#ded6cb]'
@@ -207,14 +236,22 @@ export const ListaSelecaoJogadores: React.FC<ListaSelecaoJogadoresProps> = ({
                           <div className="flex items-center gap-2 min-w-0">
                             {qtdChars > 1 ? (
                               charMarcado ? (
-                                <CheckSquare className="w-3.5 h-3.5 text-[#ef4444] shrink-0" />
+                                <CheckSquare
+                                  className={`w-3.5 h-3.5 shrink-0 ${
+                                    charBloqueado ? 'text-[#d4af37]' : 'text-[#ef4444]'
+                                  }`}
+                                />
                               ) : (
                                 <Square className="w-3.5 h-3.5 text-[#706456] shrink-0" />
                               )
                             ) : (
                               <span
                                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                  charMarcado ? 'bg-[#ef4444]' : 'bg-[#52463d]'
+                                  charBloqueado
+                                    ? 'bg-[#d4af37]'
+                                    : charMarcado
+                                      ? 'bg-[#ef4444]'
+                                      : 'bg-[#52463d]'
                                 }`}
                               />
                             )}
@@ -226,6 +263,17 @@ export const ListaSelecaoJogadores: React.FC<ListaSelecaoJogadoresProps> = ({
                                 • {p.cla}
                               </span>
                             )}
+                            {badgeTexto && (
+                              <span
+                                className={`px-1.5 py-0.5 rounded-xs text-[9px] font-bold uppercase tracking-wide shrink-0 border ${
+                                  charBloqueado
+                                    ? 'bg-emerald-950/80 text-emerald-300 border-emerald-700/70'
+                                    : 'bg-amber-950/80 text-amber-300 border-amber-700/70'
+                                }`}
+                              >
+                                {badgeTexto}
+                              </span>
+                            )}
                           </div>
 
                           {mostrarSaldo && (
@@ -233,10 +281,10 @@ export const ListaSelecaoJogadores: React.FC<ListaSelecaoJogadoresProps> = ({
                               <span className="text-[10px] text-[#8e8273] font-mono">
                                 {saldoAtual} XP
                               </span>
-                              {charMarcado && deltaXPPreview !== 0 && (
+                              {charMarcado && deltaItem !== 0 && (
                                 <span
                                   className={`text-[11px] font-mono font-bold ${
-                                    deltaXPPreview > 0 ? 'text-emerald-400' : 'text-rose-400'
+                                    deltaItem > 0 ? 'text-emerald-400' : 'text-rose-400'
                                   }`}
                                 >
                                   → {saldoPrevisto} XP

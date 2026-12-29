@@ -129,6 +129,7 @@ export interface ConfiguracaoMesa {
   tabelasTestes?: TabelaTeste[];
   overridesTestesDisciplinas?: Record<string, OverrideTestePoderDisciplina>;
   personagensSessaoIds?: string[];
+  personagensMissaoIds?: string[];
   bestiarioAtivos?: InstanciaBestiarioAtiva[];
 }
 

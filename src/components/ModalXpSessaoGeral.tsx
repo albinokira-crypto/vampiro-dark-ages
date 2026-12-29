@@ -32,6 +32,7 @@ export const ModalXpSessaoGeral: React.FC<ModalXpSessaoGeralProps> = ({
   const [motivoSessao, setMotivoSessao] = useState<string>('');
   const [xpMissao, setXpMissao] = useState<number>(0);
   const [motivoMissao, setMotivoMissao] = useState<string>('');
+  const [abaLista, setAbaLista] = useState<'sessao' | 'missao'>('sessao');
   const [processando, setProcessando] = useState(false);
 
   const idsValidosPersonagens = useMemo(
@@ -39,9 +40,12 @@ export const ModalXpSessaoGeral: React.FC<ModalXpSessaoGeralProps> = ({
     [personagens]
   );
 
-  // Vem automaticamente marcado com os jogadores/personagens salvos em "Jogadores da Sessão"
-  const [selecionadosIds, setSelecionadosIds] = useState<string[]>(() =>
+  // Listas independentes pré-carregadas de "Jogadores da Sessão" (abas Sessão e Missão)
+  const [sessaoIds, setSessaoIds] = useState<string[]>(() =>
     (config.personagensSessaoIds || []).filter((id) => idsValidosPersonagens.has(id))
+  );
+  const [missaoIds, setMissaoIds] = useState<string[]>(() =>
+    (config.personagensMissaoIds || []).filter((id) => idsValidosPersonagens.has(id))
   );
 
   useEffect(() => {
@@ -59,19 +63,61 @@ export const ModalXpSessaoGeral: React.FC<ModalXpSessaoGeralProps> = ({
     [personagens, usuarios]
   );
 
-  const deltaTotal = (Number(xpSessao) || 0) + (Number(xpMissao) || 0);
+  const valSessao = Number(xpSessao) || 0;
+  const valMissao = Number(xpMissao) || 0;
+  const sessaoSet = useMemo(() => new Set(sessaoIds), [sessaoIds]);
+  const missaoSet = useMemo(() => new Set(missaoIds), [missaoIds]);
+
+  const ambosPreenchidos = valSessao !== 0 && valMissao !== 0;
+
+  // Regra exata do Mestre:
+  // - Só Sessão: apenas quem está em Sessão recebe XP da Sessão.
+  // - Só Missão: apenas quem está em Missão recebe XP da Missão.
+  // - Sessão + Missão: quem está em Sessão recebe Sessão + Missão automaticamente;
+  //   quem está em Missão mas NÃO está em Sessão recebe apenas o XP da Missão.
+  const calcularDeltaPersonagem = (personagemId: string) => {
+    const naSessao = sessaoSet.has(personagemId);
+    const naMissao = missaoSet.has(personagemId);
+    const recebeSessao = valSessao !== 0 && naSessao;
+    const recebeMissao = valMissao !== 0 && (naMissao || (ambosPreenchidos && naSessao));
+    return (recebeSessao ? valSessao : 0) + (recebeMissao ? valMissao : 0);
+  };
+
+  const bloqueadosMissaoIds = ambosPreenchidos ? sessaoIds : [];
+
+  const resumoDestinatarios = useMemo(() => {
+    let ambos = 0;
+    let soSessao = 0;
+    let soMissao = 0;
+    for (const p of personagens) {
+      if (p.tipo !== 'jogador') continue;
+      const naSessao = sessaoSet.has(p.id);
+      const naMissao = missaoSet.has(p.id);
+      const recebeSessao = valSessao !== 0 && naSessao;
+      const recebeMissao = valMissao !== 0 && (naMissao || (ambosPreenchidos && naSessao));
+      if (recebeSessao && recebeMissao) ambos += 1;
+      else if (recebeSessao) soSessao += 1;
+      else if (recebeMissao) soMissao += 1;
+    }
+    return { ambos, soSessao, soMissao, total: ambos + soSessao + soMissao };
+  }, [personagens, sessaoSet, missaoSet, valSessao, valMissao, ambosPreenchidos]);
+
+  const missaoTotalVisivel = useMemo(() => {
+    const conjunto = new Set(missaoIds);
+    if (ambosPreenchidos) {
+      sessaoIds.forEach((id) => conjunto.add(id));
+    }
+    return conjunto.size;
+  }, [missaoIds, sessaoIds, ambosPreenchidos]);
 
   const handleDistribuir = async () => {
-    const valSessao = Number(xpSessao) || 0;
-    const valMissao = Number(xpMissao) || 0;
-
     if (valSessao === 0 && valMissao === 0) {
       alert('Informe um valor diferente de zero em XP da Sessão ou XP da Missão.');
       return;
     }
 
-    if (selecionadosIds.length === 0) {
-      alert('Selecione pelo menos um jogador/personagem para receber o XP.');
+    if (resumoDestinatarios.total === 0) {
+      alert('Selecione pelo menos um jogador/personagem na lista correspondente para receber o XP.');
       return;
     }
 
@@ -90,20 +136,32 @@ export const ModalXpSessaoGeral: React.FC<ModalXpSessaoGeralProps> = ({
     setProcessando(true);
     try {
       const mapaAtualizados = new Map<string, Personagem>();
+      let qtdAmbos = 0;
+      let qtdSoSessao = 0;
+      let qtdSoMissao = 0;
 
       for (const p of personagens) {
-        if (!selecionadosIds.includes(p.id)) continue;
+        if (p.tipo !== 'jogador') continue;
+        const naSessao = sessaoSet.has(p.id);
+        const naMissao = missaoSet.has(p.id);
+        const recebeSessao = valSessao !== 0 && naSessao;
+        const recebeMissao = valMissao !== 0 && (naMissao || (ambosPreenchidos && naSessao));
+
+        if (!recebeSessao && !recebeMissao) continue;
+
+        const delta = (recebeSessao ? valSessao : 0) + (recebeMissao ? valMissao : 0);
+        if (delta === 0) continue;
 
         const saldoAnterior = Number(p.xp?.atual) || 0;
-        const novoSaldo = Math.max(0, saldoAnterior + valSessao + valMissao);
+        const novoSaldo = Math.max(0, saldoAnterior + delta);
 
         const novasLinhasHistorico: string[] = [];
-        if (valSessao !== 0) {
+        if (recebeSessao) {
           novasLinhasHistorico.push(
             `${formatarSinal(valSessao)} (Sessão): ${descSessao} (${dataHoraFormatada} por Mestre ${usuarioAtual.nome})`
           );
         }
-        if (valMissao !== 0) {
+        if (recebeMissao) {
           novasLinhasHistorico.push(
             `${formatarSinal(valMissao)} (Missão): ${descMissao} (${dataHoraFormatada} por Mestre ${usuarioAtual.nome})`
           );
@@ -124,8 +182,8 @@ export const ModalXpSessaoGeral: React.FC<ModalXpSessaoGeralProps> = ({
         await storageService.salvarPersonagem(atualizado);
 
         const partesLog: string[] = [];
-        if (valSessao !== 0) partesLog.push(`Sessão (${formatarSinal(valSessao)}: ${descSessao})`);
-        if (valMissao !== 0) partesLog.push(`Missão (${formatarSinal(valMissao)}: ${descMissao})`);
+        if (recebeSessao) partesLog.push(`Sessão (${formatarSinal(valSessao)}: ${descSessao})`);
+        if (recebeMissao) partesLog.push(`Missão (${formatarSinal(valMissao)}: ${descMissao})`);
 
         storageService.registrarLogAlteracao({
           personagemId: p.id,
@@ -136,15 +194,22 @@ export const ModalXpSessaoGeral: React.FC<ModalXpSessaoGeralProps> = ({
           detalhes: `Saldo: ${saldoAnterior} XP -> ${novoSaldo} XP (Mestre: ${usuarioAtual.nome})`,
         });
 
+        if (recebeSessao && recebeMissao) qtdAmbos += 1;
+        else if (recebeSessao) qtdSoSessao += 1;
+        else qtdSoMissao += 1;
+
         mapaAtualizados.set(p.id, atualizado);
       }
 
       const listaFinal = personagens.map((p) => mapaAtualizados.get(p.id) || p);
       onPersonagensAtualizados(listaFinal);
 
-      alert(
-        `✓ Sucesso!\nXP distribuído (${formatarSinal(valSessao + valMissao)}) para ${selecionadosIds.length} ficha(s) selecionada(s) e sincronizado no banco de dados!`
-      );
+      const linhasResumo: string[] = [];
+      if (qtdAmbos > 0) linhasResumo.push(`• Sessão + Missão (${formatarSinal(valSessao + valMissao)}): ${qtdAmbos} ficha(s)`);
+      if (qtdSoSessao > 0) linhasResumo.push(`• Só Sessão (${formatarSinal(valSessao)}): ${qtdSoSessao} ficha(s)`);
+      if (qtdSoMissao > 0) linhasResumo.push(`• Só Missão (${formatarSinal(valMissao)}): ${qtdSoMissao} ficha(s)`);
+
+      alert(`✓ Sucesso!\nXP distribuído e sincronizado no banco de dados:\n${linhasResumo.join('\n')}`);
       onFechar();
     } finally {
       setProcessando(false);
@@ -163,7 +228,7 @@ export const ModalXpSessaoGeral: React.FC<ModalXpSessaoGeralProps> = ({
                 Distribuir XP (Sessão &amp; Missão)
               </h3>
               <p className="text-xs text-[#a89f91] font-serif">
-                Exclusivo Mestre: entregue XP de Sessão e XP de Missão juntos para os jogadores marcados.
+                Quem está na Sessão recebe Sessão (e Missão quando preenchida); quem está só na Missão recebe apenas XP da Missão.
               </p>
             </div>
           </div>
@@ -300,43 +365,110 @@ export const ModalXpSessaoGeral: React.FC<ModalXpSessaoGeralProps> = ({
           </div>
         </div>
 
-        {/* Aviso quando não houver presença prévia marcada em Jogadores da Sessão */}
-        {(config.personagensSessaoIds || []).length === 0 && (
-          <div className="p-2.5 bg-[#1b1216] border border-amber-700/60 rounded-xs flex items-center justify-between gap-2 text-[11px] text-amber-200">
-            <span>
-              Nenhum jogador está salvo em <strong>Jogadores da Sessão</strong> ainda. Você pode configurar lá ou marcar diretamente abaixo.
-            </span>
-            {onAbrirJogadoresSessao && (
-              <button
-                type="button"
-                onClick={onAbrirJogadoresSessao}
-                className="px-2 py-1 bg-amber-900/70 hover:bg-amber-800 border border-amber-600 rounded-xs text-[10px] font-bold uppercase shrink-0 flex items-center gap-1 cursor-pointer"
-              >
-                <Users className="w-3 h-3" />
-                <span>Configurar</span>
-              </button>
-            )}
-          </div>
-        )}
+        {/* Aviso quando nenhuma presença prévia foi salva */}
+        {(config.personagensSessaoIds || []).length === 0 &&
+          (config.personagensMissaoIds || []).length === 0 && (
+            <div className="p-2.5 bg-[#1b1216] border border-amber-700/60 rounded-xs flex items-center justify-between gap-2 text-[11px] text-amber-200">
+              <span>
+                Nenhum jogador está salvo em <strong>Jogadores da Sessão</strong> ainda. Você pode configurar as abas Sessão e Missão lá ou marcar abaixo.
+              </span>
+              {onAbrirJogadoresSessao && (
+                <button
+                  type="button"
+                  onClick={onAbrirJogadoresSessao}
+                  className="px-2 py-1 bg-amber-900/70 hover:bg-amber-800 border border-amber-600 rounded-xs text-[10px] font-bold uppercase shrink-0 flex items-center gap-1 cursor-pointer"
+                >
+                  <Users className="w-3 h-3" />
+                  <span>Configurar</span>
+                </button>
+              )}
+            </div>
+          )}
 
-        {/* Listagem agrupada por Jogador (já vinda com Jogadores da Sessão marcados) */}
-        <ListaSelecaoJogadores
-          grupos={grupos}
-          selecionadosIds={selecionadosIds}
-          onAlterarSelecionados={setSelecionadosIds}
-          deltaXPPreview={deltaTotal}
-          mostrarSaldo
-          titulo="Recebendo XP (Pré-selecionados da Sessão)"
-        />
+        {/* Abas Sessão / Missão dos destinatários */}
+        <div className="grid grid-cols-2 gap-1.5 bg-[#180f14] p-1 rounded-xs border border-[#3b181b]">
+          <button
+            type="button"
+            onClick={() => setAbaLista('sessao')}
+            className={`py-2 px-2 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+              abaLista === 'sessao'
+                ? 'bg-[#183823] text-emerald-200 border border-emerald-500/80'
+                : 'text-[#a89f91] hover:text-white border border-transparent'
+            }`}
+          >
+            <span>Sessão</span>
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/40 text-emerald-300">
+              {sessaoIds.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setAbaLista('missao')}
+            className={`py-2 px-2 rounded-xs text-xs font-gothic font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+              abaLista === 'missao'
+                ? 'bg-[#3b280d] text-amber-200 border border-amber-500/80'
+                : 'text-[#a89f91] hover:text-white border border-transparent'
+            }`}
+          >
+            <span>Missão</span>
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/40 text-amber-300">
+              {missaoTotalVisivel}
+            </span>
+          </button>
+        </div>
+
+        {abaLista === 'sessao' ? (
+          <ListaSelecaoJogadores
+            grupos={grupos}
+            selecionadosIds={sessaoIds}
+            onAlterarSelecionados={setSessaoIds}
+            getDeltaXPPreview={calcularDeltaPersonagem}
+            getBadgePersonagem={(id) => {
+              if (!sessaoSet.has(id)) return null;
+              if (ambosPreenchidos) return 'Sessão + Missão';
+              return valSessao !== 0 ? 'Só Sessão' : null;
+            }}
+            mostrarSaldo
+            titulo="Recebendo XP da Sessão"
+          />
+        ) : (
+          <ListaSelecaoJogadores
+            grupos={grupos}
+            selecionadosIds={missaoIds}
+            onAlterarSelecionados={setMissaoIds}
+            bloqueadosIds={bloqueadosMissaoIds}
+            getDeltaXPPreview={calcularDeltaPersonagem}
+            getBadgePersonagem={(id) => {
+              if (ambosPreenchidos && sessaoSet.has(id)) return 'Sessão + Missão';
+              if (valMissao !== 0 && missaoSet.has(id)) return 'Só Missão';
+              return null;
+            }}
+            mostrarSaldo
+            titulo="Recebendo XP da Missão"
+          />
+        )}
 
         {/* Rodapé de Ações */}
         <div className="flex items-center justify-between pt-3 border-t border-[#3b181b] gap-2 flex-wrap">
-          <div className="text-[11px] text-[#a89f91]">
-            <span>Total por ficha: </span>
-            <strong className={deltaTotal >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-              {deltaTotal > 0 ? `+${deltaTotal} XP` : `${deltaTotal} XP`}
-            </strong>
-            <span> ({selecionadosIds.length} ficha(s))</span>
+          <div className="text-[11px] text-[#a89f91] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            {resumoDestinatarios.ambos > 0 && (
+              <span>
+                <strong className="text-emerald-300">{resumoDestinatarios.ambos}</strong> Sessão + Missão ({valSessao + valMissao > 0 ? `+${valSessao + valMissao}` : valSessao + valMissao})
+              </span>
+            )}
+            {resumoDestinatarios.soSessao > 0 && (
+              <span>
+                <strong className="text-emerald-400">{resumoDestinatarios.soSessao}</strong> Só Sessão ({valSessao > 0 ? `+${valSessao}` : valSessao})
+              </span>
+            )}
+            {resumoDestinatarios.soMissao > 0 && (
+              <span>
+                <strong className="text-amber-300">{resumoDestinatarios.soMissao}</strong> Só Missão ({valMissao > 0 ? `+${valMissao}` : valMissao})
+              </span>
+            )}
+            {resumoDestinatarios.total === 0 && (
+              <span>Nenhuma ficha selecionada</span>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -351,7 +483,7 @@ export const ModalXpSessaoGeral: React.FC<ModalXpSessaoGeralProps> = ({
             <button
               type="button"
               onClick={handleDistribuir}
-              disabled={processando || selecionadosIds.length === 0 || (xpSessao === 0 && xpMissao === 0)}
+              disabled={processando || resumoDestinatarios.total === 0 || (valSessao === 0 && valMissao === 0)}
               className="px-4 py-1.5 bg-[#8b0000] hover:bg-[#a30d12] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-gothic font-bold uppercase tracking-wider rounded-xs flex items-center gap-1.5 cursor-pointer shadow-[0_0_10px_rgba(239,68,68,0.4)]"
             >
               <Check className="w-3.5 h-3.5" />

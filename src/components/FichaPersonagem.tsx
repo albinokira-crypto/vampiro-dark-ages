@@ -179,8 +179,8 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
   const [historicoTransacoesXP, setHistoricoTransacoesXP] = useState<TransacaoXP[]>([]);
   const [avisoXP, setAvisoXP] = useState<string | null>(null);
   const [sucessoXP, setSucessoXP] = useState<string | null>(null);
-  // Controle de Edição Livre pelo Mestre (permite alterar traços diretamente sem consumir XP)
-  const [modoEdicaoLivre, setModoEdicaoLivre] = useState<boolean>(false);
+  // Controle de Edição Livre pelo Mestre (permite alterar traços diretamente sem consumir XP; NPCs são sempre livres)
+  const [modoEdicaoLivre, setModoEdicaoLivre] = useState<boolean>(personagem.tipo === 'npc');
 
   // Status Dinâmico de Combate, Armaduras e Armas (1ª Edição)
   const statusCombate = useMemo(() => calcularStatusCombate(ficha), [ficha]);
@@ -342,8 +342,8 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
   ) => {
     const isEmCriacao = ficha.criacao?.status === 'em_criacao';
 
-    // Se o Mestre ativou o modo de edição livre, ou a ficha está em criação, ou está diminuindo o valor
-    if (modoEdicaoLivre || isEmCriacao || novoValor < valorAtual) {
+    // NPCs são sempre editáveis livremente; ou se o Mestre ativou edição livre, em criação ou reduzindo valor
+    if (ficha.tipo === 'npc' || modoEdicaoLivre || isEmCriacao || novoValor < valorAtual) {
       updateFicha(aplicarMudanca);
       return;
     }
@@ -879,7 +879,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
 
     // Se NÃO estiver em criação e nem em modo de edição livre, e comprou com nível > 0:
     // debita o custo em XP (1ª bolinha = 10 XP; evoluções seguintes = nível atual x 5 se clã, ou x 7 se fora de clã)
-    if (!isEmCriacao && !modoEdicaoLivre && nivelFinal > 0) {
+    if (!isNpc && !isEmCriacao && !modoEdicaoLivre && nivelFinal > 0) {
       const custoXP = calcularCustoXP('disciplina', 0, nivelFinal, { isClan });
       const xpDisponivel = ficha.xp?.atual || 0;
 
@@ -1621,7 +1621,7 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
     custoXP: number
   ) => {
     const isEmCriacao = ficha.criacao?.status === 'em_criacao';
-    const isGratis = modoEdicaoLivre || isEmCriacao;
+    const isGratis = isNpc || modoEdicaoLivre || isEmCriacao;
 
     if (!isGratis && custoXP > 0) {
       const xpDisponivel = ficha.xp?.atual || 0;
@@ -2600,10 +2600,20 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               <span>Painel</span>
             </button>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg sm:text-xl font-gothic font-black text-[#d4af37] tracking-wider truncate max-w-xs sm:max-w-md">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-lg sm:text-xl font-gothic font-black text-[#d4af37] tracking-wider truncate max-w-[200px] sm:max-w-md">
                   {ficha.nome || 'Sem Nome'}
                 </h1>
+                {usuarioAtual.role !== 'mestre' && podeEditar && (
+                  <div className="inline-flex items-center gap-1 bg-[#160d11] border border-[#3b181b] px-2 py-0.5 rounded-xs shrink-0">
+                    <span className="text-[10px] font-gothic font-bold uppercase tracking-wider text-[#a89f91]">
+                      XP:
+                    </span>
+                    <span className="text-xs font-mono font-bold text-[#d4af37]">
+                      {ficha.xp?.atual || 0} pts
+                    </span>
+                  </div>
+                )}
                 {ficha.tipo === 'npc' && (
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-[#3f1620] text-[#d4af37] border border-[#722f37]">
                     NPC • Modo Livre
@@ -2751,33 +2761,33 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
           {/* Botões de Ação Superior */}
           {podeEditar && (
             <div className="flex items-center gap-2 flex-wrap">
-              {/* Badge Dinâmico de XP e Alternador de Modo */}
-              <div className="flex items-center gap-1.5 bg-[#160d11] border border-[#3b181b] px-2.5 py-1 rounded-xs">
-                <span className="text-[10px] font-gothic font-bold uppercase tracking-wider text-[#a89f91]">
-                  XP:
-                </span>
-                <span className="text-xs font-mono font-bold text-[#d4af37]">
-                  {ficha.xp?.atual || 0} pts
-                </span>
-                {usuarioAtual.role === 'mestre' && ficha.criacao?.status !== 'em_criacao' && (
-                  <button
-                    type="button"
-                    onClick={() => setModoEdicaoLivre((prev) => !prev)}
-                    title={
-                      modoEdicaoLivre
-                        ? 'Edição Livre ativa (não consome XP). Clique para ativar modo XP.'
-                        : 'Modo XP ativo (evolução gasta XP automaticamente). Clique para ativar edição livre.'
-                    }
-                    className={`ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase transition-colors cursor-pointer border ${
-                      modoEdicaoLivre
-                        ? 'bg-amber-950/80 text-amber-300 border-amber-600'
-                        : 'bg-green-950/80 text-green-300 border-green-600'
-                    }`}
-                  >
-                    {modoEdicaoLivre ? 'Edição Livre' : 'Modo XP'}
-                  </button>
-                )}
-                {usuarioAtual.role === 'mestre' && (
+              {/* Badge Dinâmico de XP, Modo XP e Extrato (somente Mestre em fichas de jogador; oculto em NPCs e movido para ao lado do nome no Jogador) */}
+              {usuarioAtual.role === 'mestre' && ficha.tipo !== 'npc' && (
+                <div className="flex items-center gap-1.5 bg-[#160d11] border border-[#3b181b] px-2.5 py-1 rounded-xs">
+                  <span className="text-[10px] font-gothic font-bold uppercase tracking-wider text-[#a89f91]">
+                    XP:
+                  </span>
+                  <span className="text-xs font-mono font-bold text-[#d4af37]">
+                    {ficha.xp?.atual || 0} pts
+                  </span>
+                  {ficha.criacao?.status !== 'em_criacao' && (
+                    <button
+                      type="button"
+                      onClick={() => setModoEdicaoLivre((prev) => !prev)}
+                      title={
+                        modoEdicaoLivre
+                          ? 'Edição Livre ativa (não consome XP). Clique para ativar modo XP.'
+                          : 'Modo XP ativo (evolução gasta XP automaticamente). Clique para ativar edição livre.'
+                      }
+                      className={`ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase transition-colors cursor-pointer border ${
+                        modoEdicaoLivre
+                          ? 'bg-amber-950/80 text-amber-300 border-amber-600'
+                          : 'bg-green-950/80 text-green-300 border-green-600'
+                      }`}
+                    >
+                      {modoEdicaoLivre ? 'Edição Livre' : 'Modo XP'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setModalExtratoAberto(true)}
@@ -2787,8 +2797,8 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                     <FileText className="w-3 h-3 text-[#d4af37]" />
                     <span>Extrato</span>
                   </button>
-                )}
-              </div>
+                </div>
+              )}
 
               {historicoTransacoesXP.length > 0 && (
                 <button
