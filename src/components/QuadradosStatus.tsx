@@ -6,6 +6,7 @@ interface QuadradosStatusProps {
   onChange?: (novosGastos: number) => void;
   readonly?: boolean;
   label?: string;
+  limiteAtivo?: number; // Quando definido, exibe todos os quadrados (`total`), mas mantém apenas até `limiteAtivo` clicáveis/disponíveis
 }
 
 export const QuadradosStatus: React.FC<QuadradosStatusProps> = ({
@@ -14,11 +15,13 @@ export const QuadradosStatus: React.FC<QuadradosStatusProps> = ({
   onChange,
   readonly = false,
   label,
+  limiteAtivo,
 }) => {
   const caixas = Array.from({ length: total }, (_, i) => i + 1);
+  const tetoDisponivel = limiteAtivo !== undefined ? limiteAtivo : total;
 
   const handleClick = (idx: number) => {
-    if (readonly || !onChange) return;
+    if (readonly || !onChange || idx > tetoDisponivel) return;
     // Se clicar numa caixa já gasta: se for a última, desmarca uma; senão marca até ela
     if (idx === gastos) {
       onChange(gastos - 1);
@@ -33,28 +36,38 @@ export const QuadradosStatus: React.FC<QuadradosStatusProps> = ({
         <div className="flex justify-between items-center text-xs font-semibold text-[#a89f91]">
           <span>{label}</span>
           <span className="font-mono text-[11px] text-[#ef4444]">
-            Disponível: {Math.max(0, total - gastos)} / {total}
+            Disponível: {Math.max(0, tetoDisponivel - gastos)} / {tetoDisponivel}
           </span>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-1.5 select-none">
         {caixas.map((n) => {
-          const gasto = n <= gastos;
+          const desabilitadoPorLimite = n > tetoDisponivel;
+          const gasto = !desabilitadoPorLimite && n <= gastos;
+          const desabilitado = readonly || desabilitadoPorLimite;
           return (
             <button
               key={n}
               type="button"
-              disabled={readonly}
+              disabled={desabilitado}
               onClick={() => handleClick(n)}
-              title={gasto ? `Ponto ${n}: Gasto (clique para recuperar)` : `Ponto ${n}: Disponível (clique para gastar)`}
+              title={
+                desabilitadoPorLimite
+                  ? `Ponto ${n}: Acima do nível permanente (${tetoDisponivel})`
+                  : gasto
+                    ? `Ponto ${n}: Gasto (clique para recuperar)`
+                    : `Ponto ${n}: Disponível (clique para gastar)`
+              }
               className={`
                 w-4 h-4 sm:w-5 sm:h-5 vda-box rounded-xs border text-xs font-black flex items-center justify-center transition-all duration-150
                 ${
-                  gasto
-                    ? 'vda-box-used border-[#991b1b] bg-[#3b0d10] text-[#ef4444]'
-                    : 'vda-box-empty border-[#4a3f44] bg-[#161214] text-transparent hover:border-[#8b262d]'
+                  desabilitadoPorLimite
+                    ? 'border-[#2f272b] bg-[#100d0f] text-transparent opacity-45 cursor-not-allowed'
+                    : gasto
+                      ? 'vda-box-used border-[#991b1b] bg-[#3b0d10] text-[#ef4444]'
+                      : 'vda-box-empty border-[#4a3f44] bg-[#161214] text-transparent hover:border-[#8b262d]'
                 }
-                ${readonly ? 'cursor-default' : 'cursor-pointer hover:scale-110 active:scale-95'}
+                ${desabilitado ? 'cursor-default' : 'cursor-pointer hover:scale-110 active:scale-95'}
               `}
             >
               {gasto ? '✕' : ''}

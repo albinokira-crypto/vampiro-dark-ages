@@ -73,6 +73,7 @@ import { ModalAtivarDiablerieMestre } from './ModalAtivarDiablerieMestre';
 import { ModalAbsorverDiablerieXP } from './ModalAbsorverDiablerieXP';
 import { ModalMorteFinalNoite } from './ModalMorteFinalNoite';
 import { ModalComprarMetaDisciplina } from './ModalComprarMetaDisciplina';
+import { ModalPoderesDisciplinaFicha } from './ModalPoderesDisciplinaFicha';
 import { CaveiraOssosX } from './CaveiraOssosX';
 import {
   aplicarReducaoGeracaoDiablerie,
@@ -109,16 +110,60 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
   const [configMesa, setConfigMesa] = useState(() => storageService.getConfiguracaoMesa());
   const [hasChanges, setHasChanges] = useState<boolean>(false);
   type AbaFicha = 'caracteristicas' | 'equipamentos' | 'magia' | 'biografia' | 'observacoes';
+  type AbaMobileFicha =
+    | 'completa'
+    | 'personagem'
+    | 'atributos'
+    | 'habilidades'
+    | 'vantagens'
+    | 'disciplinas'
+    | 'virtudes_qd'
+    | 'status'
+    | 'equipamentos'
+    | 'magia'
+    | 'biografia'
+    | 'observacoes'
+    | 'vitalidade';
   const [abaAtiva, setAbaAtiva] = useState<AbaFicha>('caracteristicas');
+  const [abaMobile, setAbaMobile] = useState<AbaMobileFicha>('completa');
+  const [atribGrupoMobile, setAtribGrupoMobile] = useState<'fisicos' | 'sociais' | 'mentais'>('fisicos');
+  const [habGrupoMobile, setHabGrupoMobile] = useState<'talentos' | 'pericias' | 'conhecimentos'>('talentos');
+  const [vantGrupoMobile, setVantGrupoMobile] = useState<'anteced' | 'virtudes' | 'meta' | 'trofeus'>('anteced');
+  const [statusGrupoMobile, setStatusGrupoMobile] = useState<'todos' | 'trilha' | 'vontade' | 'sangue'>('todos');
+  const [disciplinaModalAtiva, setDisciplinaModalAtiva] = useState<{
+    nome: string;
+    nivelEfetivo: number;
+    nivelPermanente: number;
+  } | null>(null);
 
-  const handleSelecionarAba = (novaAba: AbaFicha) => {
-    setAbaAtiva(novaAba);
+  const rolarParaTopoAba = () => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
+  };
+
+  const handleSelecionarAba = (novaAba: AbaFicha) => {
+    setAbaAtiva(novaAba);
+    setAbaMobile(novaAba === 'caracteristicas' ? 'completa' : novaAba);
+    rolarParaTopoAba();
+  };
+
+  const handleSelecionarAbaMobile = (novaAbaMobile: AbaMobileFicha) => {
+    setAbaMobile(novaAbaMobile);
+    if (
+      novaAbaMobile === 'equipamentos' ||
+      novaAbaMobile === 'magia' ||
+      novaAbaMobile === 'biografia' ||
+      novaAbaMobile === 'observacoes'
+    ) {
+      setAbaAtiva(novaAbaMobile);
+    } else {
+      setAbaAtiva('caracteristicas');
+    }
+    rolarParaTopoAba();
   };
   const [novaObservacaoTexto, setNovaObservacaoTexto] = useState<string>('');
   const [obsEditandoId, setObsEditandoId] = useState<string | null>(null);
@@ -389,6 +434,8 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
   // Garante que ao abrir ou retornar para qualquer ficha ela abra sempre no topo e na aba inicial
   useLayoutEffect(() => {
     setAbaAtiva('caracteristicas');
+    setAbaMobile('completa');
+    setDisciplinaModalAtiva(null);
     setMostrarFormCustomQD(false);
     setModalCatalogoQDAberto(false);
     setItemEditandoQD(null);
@@ -2574,8 +2621,71 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
             </div>
           </div>
 
-          {/* Abas de Navegação */}
-          <div className="flex items-center gap-1 bg-[#160d11] p-1 rounded-sm border border-[#3b181b] flex-wrap">
+          {/* Abas de Navegação — Celular: Menu 12 abas + Aba Solo Vitalidade */}
+          <div className="flex md:hidden items-center gap-1.5 w-full">
+            <div className="relative flex-1 min-w-0">
+              <div className="w-full bg-[#1a0f14] border border-[#8b0000]/80 rounded-xs px-2.5 py-2 flex items-center justify-between gap-1.5 text-xs font-gothic font-bold uppercase tracking-wide text-[#d4af37] pointer-events-none">
+                <span className="truncate">
+                  {abaMobile === 'vitalidade'
+                    ? 'Abas da Ficha (1–12)'
+                    : (
+                        {
+                          completa: '1. Ficha Completa',
+                          personagem: '2. Personagem',
+                          atributos: '3. Atributos',
+                          habilidades: '4. Habilidades',
+                          vantagens: '5. Vantagens',
+                          disciplinas: '6. Disciplinas',
+                          virtudes_qd: '7. Virtudes, Qualidades e Defeitos',
+                          status: '8. Status Atuais & Pontos',
+                          equipamentos: '9. Equipamentos',
+                          magia: '10. Magia & Rituais',
+                          biografia: '11. Biografia',
+                          observacoes: `12. Observações${(ficha.observacoes?.length || 0) > 0 ? ` (${ficha.observacoes?.length})` : ''}`,
+                        } as Record<string, string>
+                      )[abaMobile]}
+                </span>
+                <ChevronDown className="w-4 h-4 text-[#d4af37] shrink-0" />
+              </div>
+              <select
+                aria-label="Menu de abas da ficha"
+                value={abaMobile === 'vitalidade' ? 'completa' : abaMobile}
+                onChange={(e) => handleSelecionarAbaMobile(e.target.value as AbaMobileFicha)}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+              >
+                <option value="completa" className="bg-[#120a0e] text-[#ded6cb]">1. Ficha Completa</option>
+                <option value="personagem" className="bg-[#120a0e] text-[#ded6cb]">2. Personagem</option>
+                <option value="atributos" className="bg-[#120a0e] text-[#ded6cb]">3. Atributos</option>
+                <option value="habilidades" className="bg-[#120a0e] text-[#ded6cb]">4. Habilidades</option>
+                <option value="vantagens" className="bg-[#120a0e] text-[#ded6cb]">5. Vantagens</option>
+                <option value="disciplinas" className="bg-[#120a0e] text-[#ded6cb]">6. Disciplinas</option>
+                <option value="virtudes_qd" className="bg-[#120a0e] text-[#ded6cb]">7. Virtudes, Qualidades e Defeitos</option>
+                <option value="status" className="bg-[#120a0e] text-[#ded6cb]">8. Status Atuais &amp; Pontos</option>
+                <option value="equipamentos" className="bg-[#120a0e] text-[#ded6cb]">9. Equipamentos</option>
+                <option value="magia" className="bg-[#120a0e] text-[#ded6cb]">10. Magia &amp; Rituais</option>
+                <option value="biografia" className="bg-[#120a0e] text-[#ded6cb]">11. Biografia</option>
+                <option value="observacoes" className="bg-[#120a0e] text-[#ded6cb]">
+                  12. Observações{(ficha.observacoes?.length || 0) > 0 ? ` (${ficha.observacoes?.length})` : ''}
+                </option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleSelecionarAbaMobile('vitalidade')}
+              className={`shrink-0 px-2.5 py-2 rounded-xs border text-xs font-gothic font-bold uppercase tracking-wide flex items-center gap-1 cursor-pointer transition-all ${
+                abaMobile === 'vitalidade'
+                  ? 'bg-red-900 border-red-400 text-white shadow-[0_0_10px_rgba(239,68,68,0.45)]'
+                  : 'bg-[#1e1014] border-[#7f1d1d] text-red-200 hover:bg-red-950'
+              }`}
+            >
+              <span>🩸</span>
+              <span>Vitalidade</span>
+            </button>
+          </div>
+
+          {/* Abas de Navegação — Computador: Mantém exatamente as 5 abas originais */}
+          <div className="hidden md:flex items-center gap-1 bg-[#160d11] p-1 rounded-sm border border-[#3b181b] flex-wrap">
             <button
               type="button"
               onClick={() => handleSelecionarAba('caracteristicas')}
@@ -3020,7 +3130,11 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                 : ficha.usuarioNome || usuarioAtual.nome || ficha.jogador;
 
             return (
-              <div className="border-b-2 border-[#522228] pb-2 sm:pb-3">
+              <div
+                className={`border-b-2 border-[#522228] pb-2 sm:pb-3 ${
+                  abaMobile === 'completa' || abaMobile === 'personagem' ? 'block' : 'hidden md:block'
+                }`}
+              >
                 <div className="flex flex-row items-start gap-2 sm:gap-4">
                   {/* Foto no Canto Superior Esquerdo */}
                   <div className="shrink-0 pt-0.5">
@@ -3165,7 +3279,11 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
           {abaAtiva === 'caracteristicas' && (
             <div className="space-y-8 animate-fadeIn">
               {/* ATRIBUTOS */}
-              <div>
+              <div
+                className={
+                  abaMobile === 'completa' || abaMobile === 'atributos' ? 'block' : 'hidden md:block'
+                }
+              >
                 <div className="flex items-center justify-between border-b border-[#3b181b] pb-2 mb-4 flex-wrap gap-2">
                   <h3 className="text-lg font-gothic font-bold text-[#d4af37] tracking-wider uppercase">
                     Atributos (Escala 1 a 8)
@@ -3179,9 +3297,40 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
                 </div>
 
+                {abaMobile === 'atributos' && (
+                  <div className="grid md:hidden grid-cols-3 gap-1.5 mb-3">
+                    {(
+                      [
+                        ['fisicos', 'Físicos'],
+                        ['sociais', 'Sociais'],
+                        ['mentais', 'Mentais'],
+                      ] as const
+                    ).map(([chave, label]) => (
+                      <button
+                        key={chave}
+                        type="button"
+                        onClick={() => setAtribGrupoMobile(chave)}
+                        className={`py-2 px-1 rounded-xs border text-xs font-gothic font-bold uppercase tracking-wide cursor-pointer transition-colors ${
+                          atribGrupoMobile === chave
+                            ? 'bg-[#8b0000] border-[#ef4444] text-white'
+                            : 'bg-[#1a0f14] border-[#3b181b] text-[#a89f91]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   {/* FÍSICOS */}
-                  <div className="bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-3">
+                  <div
+                    className={`bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-3 ${
+                      abaMobile === 'atributos' && atribGrupoMobile !== 'fisicos'
+                        ? 'hidden md:block'
+                        : 'block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between border-b border-[#3b181b] pb-1">
                       <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
                         Físicos
@@ -3247,7 +3396,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
 
                   {/* SOCIAIS */}
-                  <div className="bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-3">
+                  <div
+                    className={`bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-3 ${
+                      abaMobile === 'atributos' && atribGrupoMobile !== 'sociais'
+                        ? 'hidden md:block'
+                        : 'block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between border-b border-[#3b181b] pb-1">
                       <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
                         Sociais
@@ -3293,7 +3448,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
 
                   {/* MENTAIS */}
-                  <div className="bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-3">
+                  <div
+                    className={`bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-3 ${
+                      abaMobile === 'atributos' && atribGrupoMobile !== 'mentais'
+                        ? 'hidden md:block'
+                        : 'block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between border-b border-[#3b181b] pb-1">
                       <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
                         Mentais
@@ -3351,25 +3512,60 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               </div>
 
               {/* HABILIDADES */}
-              <div>
+              <div
+                className={
+                  abaMobile === 'completa' || abaMobile === 'habilidades' ? 'block' : 'hidden md:block'
+                }
+              >
                 <div className="flex items-center justify-between border-b border-[#3b181b] pb-2 mb-4 flex-wrap gap-2">
                   <h3 className="text-lg font-gothic font-bold text-[#d4af37] tracking-wider uppercase">
                     Habilidades (Escala 0 a {maxBolinhasTraço})
                   </h3>
                   {!isNpc && (
-                    <div className="flex items-center gap-2 text-xs bg-[#181014] px-2.5 py-1 rounded-xs border border-[#3b181b]">
-                      <span className="text-[#a89f91]">Talentos: <strong className="text-[#ded6cb]">{gastosTalentos}/{limiteTalentos.max}</strong></span>
-                      <span className="text-[#3b181b]">•</span>
-                      <span className="text-[#a89f91]">Perícias: <strong className="text-[#ded6cb]">{gastosPericias}/{limitePericias.max}</strong></span>
-                      <span className="text-[#3b181b]">•</span>
-                      <span className="text-[#a89f91]">Conhecimentos: <strong className="text-[#ded6cb]">{gastosConhecimentos}/{limiteConhecimentos.max}</strong></span>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs bg-[#181014] px-2.5 py-1 rounded-xs border border-[#3b181b] max-w-full">
+                      <span className="text-[#a89f91] whitespace-nowrap">Talentos: <strong className="text-[#ded6cb]">{gastosTalentos}/{limiteTalentos.max}</strong></span>
+                      <span className="text-[#3b181b] hidden sm:inline">•</span>
+                      <span className="text-[#a89f91] whitespace-nowrap">Perícias: <strong className="text-[#ded6cb]">{gastosPericias}/{limitePericias.max}</strong></span>
+                      <span className="text-[#3b181b] hidden sm:inline">•</span>
+                      <span className="text-[#a89f91] whitespace-nowrap">Conhecimentos: <strong className="text-[#ded6cb]">{gastosConhecimentos}/{limiteConhecimentos.max}</strong></span>
                     </div>
                   )}
                 </div>
 
+                {abaMobile === 'habilidades' && (
+                  <div className="grid md:hidden grid-cols-[minmax(0,0.88fr)_minmax(0,0.84fr)_minmax(0,1.28fr)] gap-1 mb-3">
+                    {(
+                      [
+                        ['talentos', 'Talentos'],
+                        ['pericias', 'Perícias'],
+                        ['conhecimentos', 'Conhecimentos'],
+                      ] as const
+                    ).map(([chave, label]) => (
+                      <button
+                        key={chave}
+                        type="button"
+                        onClick={() => setHabGrupoMobile(chave)}
+                        className={`py-2 px-1 rounded-xs border text-[10.5px] font-gothic font-bold uppercase tracking-tight whitespace-nowrap cursor-pointer transition-colors ${
+                          habGrupoMobile === chave
+                            ? 'bg-[#8b0000] border-[#ef4444] text-white'
+                            : 'bg-[#1a0f14] border-[#3b181b] text-[#a89f91]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   {/* TALENTOS */}
-                  <div className="bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-2">
+                  <div
+                    className={`bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-2 ${
+                      abaMobile === 'habilidades' && habGrupoMobile !== 'talentos'
+                        ? 'hidden md:block'
+                        : 'block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between border-b border-[#3b181b] pb-1 mb-2">
                       <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
                         Talentos
@@ -3407,7 +3603,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
 
                   {/* PERÍCIAS */}
-                  <div className="bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-2">
+                  <div
+                    className={`bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-2 ${
+                      abaMobile === 'habilidades' && habGrupoMobile !== 'pericias'
+                        ? 'hidden md:block'
+                        : 'block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between border-b border-[#3b181b] pb-1 mb-2">
                       <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
                         Perícias
@@ -3445,7 +3647,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
 
                   {/* CONHECIMENTOS */}
-                  <div className="bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-2">
+                  <div
+                    className={`bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-2 ${
+                      abaMobile === 'habilidades' && habGrupoMobile !== 'conhecimentos'
+                        ? 'hidden md:block'
+                        : 'block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between border-b border-[#3b181b] pb-1 mb-2">
                       <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
                         Conhecimentos
@@ -3485,9 +3693,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               </div>
 
               {/* HABILIDADES SECUNDÁRIAS (Canônicas 1ª Edição) */}
-              <div className="bg-[#120a0e] p-4 sm:p-5 rounded-sm border border-[#3b181b] space-y-4 shadow-md">
+              <div
+                className={`bg-[#120a0e] p-4 sm:p-5 rounded-sm border border-[#3b181b] space-y-4 shadow-md ${
+                  abaMobile === 'completa' || abaMobile === 'habilidades' ? 'block' : 'hidden md:block'
+                }`}
+              >
                 <div className="flex items-center justify-between border-b border-[#3b181b] pb-2 flex-wrap gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-lg font-gothic font-bold text-[#d4af37] tracking-wider uppercase">
                       Habilidades Secundárias
                     </h3>
@@ -3511,7 +3723,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                 {/* 3 Colunas: Talentos Secundários | Perícias Secundárias | Conhecimentos Secundários */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   {/* TALENTOS SECUNDÁRIOS */}
-                  <div className="bg-[#180f14] p-3.5 rounded-sm border border-[#2d1217] space-y-2">
+                  <div
+                    className={`bg-[#180f14] p-3.5 rounded-sm border border-[#2d1217] space-y-2 ${
+                      abaMobile === 'habilidades' && habGrupoMobile !== 'talentos'
+                        ? 'hidden md:block'
+                        : 'block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between border-b border-[#3b181b] pb-1">
                       <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
                         Talentos Secundários
@@ -3560,7 +3778,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
 
                   {/* PERÍCIAS SECUNDÁRIAS */}
-                  <div className="bg-[#180f14] p-3.5 rounded-sm border border-[#2d1217] space-y-2">
+                  <div
+                    className={`bg-[#180f14] p-3.5 rounded-sm border border-[#2d1217] space-y-2 ${
+                      abaMobile === 'habilidades' && habGrupoMobile !== 'pericias'
+                        ? 'hidden md:block'
+                        : 'block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between border-b border-[#3b181b] pb-1">
                       <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
                         Perícias Secundárias
@@ -3609,7 +3833,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
 
                   {/* CONHECIMENTOS SECUNDÁRIOS */}
-                  <div className="bg-[#180f14] p-3.5 rounded-sm border border-[#2d1217] space-y-2">
+                  <div
+                    className={`bg-[#180f14] p-3.5 rounded-sm border border-[#2d1217] space-y-2 ${
+                      abaMobile === 'habilidades' && habGrupoMobile !== 'conhecimentos'
+                        ? 'hidden md:block'
+                        : 'block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between border-b border-[#3b181b] pb-1">
                       <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
                         Conhecimentos Secundários
@@ -3660,14 +3890,30 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               </div>
 
               {/* VANTAGENS (Disciplinas, Antecedentes, Virtudes) */}
-              <div>
-                <div className="flex items-center justify-between border-b border-[#3b181b] pb-2 mb-4 flex-wrap gap-2">
+              <div
+                className={
+                  abaMobile === 'completa' ||
+                  abaMobile === 'vantagens' ||
+                  abaMobile === 'disciplinas' ||
+                  abaMobile === 'virtudes_qd'
+                    ? 'block'
+                    : 'hidden md:block'
+                }
+              >
+                {/* Cabeçalho Vantagens (oculto no celular quando em Disciplinas ou Virtudes+Q&D) */}
+                <div
+                  className={`flex items-center justify-between border-b border-[#3b181b] pb-2 mb-4 flex-wrap gap-2 ${
+                    abaMobile === 'disciplinas' || abaMobile === 'virtudes_qd'
+                      ? 'hidden md:flex'
+                      : 'flex'
+                  }`}
+                >
                   <h3 className="text-lg font-gothic font-bold text-[#d4af37] tracking-wider uppercase">
                     Vantagens
                   </h3>
                   {!isNpc && (
                     isEmCriacao ? (
-                      <div className="flex items-center gap-2 text-xs bg-[#181014] px-2.5 py-1 rounded-xs border border-[#3b181b]">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs bg-[#181014] px-2.5 py-1 rounded-xs border border-[#3b181b]">
                         <span className="text-[#a89f91]">Disciplinas: <strong className="text-[#ded6cb]">{gastosDisciplinas}/{maxDisciplinas}</strong></span>
                         <span className="text-[#3b181b]">•</span>
                         <span className="text-[#a89f91]">Antecedentes: <strong className="text-[#ded6cb]">{gastosAntecedentes}/{maxAntecedentes}</strong></span>
@@ -3682,9 +3928,105 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   )}
                 </div>
 
+                {/* Celular — Aba 5: 4 alternadores na mesma linha (sem Disciplinas) */}
+                {abaMobile === 'vantagens' && (
+                  <div className="grid md:hidden grid-cols-4 gap-1 mb-3">
+                    {(
+                      [
+                        ['anteced', 'Anteced'],
+                        ['virtudes', 'Virtudes'],
+                        ['meta', 'Meta Disc'],
+                        ['trofeus', 'Troféus'],
+                      ] as const
+                    ).map(([chave, label]) => (
+                      <button
+                        key={chave}
+                        type="button"
+                        onClick={() => setVantGrupoMobile(chave)}
+                        className={`py-2 px-1 rounded-xs border text-[10px] font-gothic font-bold uppercase tracking-tight whitespace-nowrap cursor-pointer transition-colors ${
+                          vantGrupoMobile === chave
+                            ? 'bg-[#8b0000] border-[#ef4444] text-white'
+                            : 'bg-[#1a0f14] border-[#3b181b] text-[#a89f91]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Celular — Aba 6: Disciplinas como botões abrindo modal com níveis possuídos, testes e efeitos */}
+                {abaMobile === 'disciplinas' && (
+                  <div className="md:hidden space-y-3 mb-2">
+                    <div className="flex items-center justify-between border-b border-[#3b181b] pb-2 gap-2">
+                      <h3 className="text-lg font-gothic font-bold text-[#d4af37] tracking-wider uppercase">
+                        Disciplinas
+                      </h3>
+                      {podeEditar && (
+                        <button
+                          type="button"
+                          onClick={handleAbrirModalAddDisciplina}
+                          className="text-xs text-[#d4af37] hover:text-white flex items-center gap-1 cursor-pointer bg-[#241318] border border-[#522228] px-2.5 py-1 rounded-xs"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> Adicionar
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#a89f91]">
+                      Toque em uma Disciplina para abrir os níveis que o personagem possui, testes e efeitos:
+                    </p>
+                    {disciplinasExibidas.filter((d) => d.nivelEfetivo > 0).length === 0 ? (
+                      <div className="bg-[#140e11] border border-[#2d1217] rounded-sm p-4 text-xs text-[#8e8273] italic text-center">
+                        Nenhuma Disciplina com nível ativo registrada ainda.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-2">
+                        {disciplinasExibidas
+                          .filter((d) => d.nivelEfetivo > 0)
+                          .map((disc) => (
+                            <button
+                              key={`btn_disc_mob_${disc.id}`}
+                              type="button"
+                              onClick={() =>
+                                setDisciplinaModalAtiva({
+                                  nome: disc.nome,
+                                  nivelEfetivo: disc.nivelEfetivo,
+                                  nivelPermanente: disc.nivelPermanente,
+                                })
+                              }
+                              className={`w-full rounded-sm p-3.5 border text-left flex items-center justify-between gap-2 cursor-pointer transition-all ${
+                                disc.temBonusDiablerie
+                                  ? 'bg-[#1f102b] border-purple-500 hover:border-[#d4af37]'
+                                  : 'bg-[#1c1018] border-purple-700/70 hover:border-[#d4af37]'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <span className="text-sm font-gothic font-bold text-white block truncate">
+                                  {disc.nome}
+                                </span>
+                                {disc.temBonusDiablerie && (
+                                  <span className="text-[10px] text-purple-300 font-mono">
+                                    Permanente: {disc.nivelPermanente} • Diablerie ativa
+                                  </span>
+                                )}
+                              </div>
+                              <span className="px-2.5 py-1 rounded-xs bg-purple-950 border border-purple-600 text-purple-200 font-mono text-xs font-bold shrink-0">
+                                Nv. {disc.nivelEfetivo}
+                              </span>
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   {/* DISCIPLINAS */}
-                  <div className="bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-3">
+                  <div
+                    className={`bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-3 ${
+                      abaMobile === 'completa' ? 'block' : 'hidden md:block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between border-b border-[#3b181b] pb-1">
                       <div className="flex items-center gap-2">
                         <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
@@ -3804,7 +4146,14 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
 
                   {/* ANTECEDENTES */}
-                  <div className="bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-3">
+                  <div
+                    className={`bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-3 ${
+                      abaMobile === 'completa' ||
+                      (abaMobile === 'vantagens' && vantGrupoMobile === 'anteced')
+                        ? 'block'
+                        : 'hidden md:block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between border-b border-[#3b181b] pb-1">
                       <div className="flex items-center gap-2">
                         <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
@@ -3878,7 +4227,15 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
 
                   {/* VIRTUDES */}
-                  <div className="bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-4">
+                  <div
+                    className={`bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-4 ${
+                      abaMobile === 'completa' ||
+                      abaMobile === 'virtudes_qd' ||
+                      (abaMobile === 'vantagens' && vantGrupoMobile === 'virtudes')
+                        ? 'block'
+                        : 'hidden md:block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between border-b border-[#3b181b] pb-1">
                       <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
                         Virtudes
@@ -3978,7 +4335,14 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                 </div>
 
                 {/* META-DISCIPLINAS (PODERES COMBINADOS) */}
-                <div className="mt-6 bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-3">
+                <div
+                  className={`mt-6 bg-[#140e11] p-4 rounded-sm border border-[#2d1217] space-y-3 ${
+                    abaMobile === 'completa' ||
+                    (abaMobile === 'vantagens' && vantGrupoMobile === 'meta')
+                      ? 'block'
+                      : 'hidden md:block'
+                  }`}
+                >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#3b181b] pb-2">
                     <div>
                       <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-[#d4af37] flex items-center gap-1.5">
@@ -4056,8 +4420,15 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                 </div>
 
                 {/* CARD TROFÉU DE DIABLERIE (Almas Consumidas após finalizar Diablerie) */}
-                {(ficha.trofeusDiablerie?.length || 0) > 0 && (
-                  <div className="mt-6 bg-gradient-to-b from-[#1a0912] to-[#12080d] p-4 rounded-sm border border-purple-700/70 space-y-3 shadow-[0_0_20px_rgba(126,34,206,0.18)]">
+                {(ficha.trofeusDiablerie?.length || 0) > 0 ? (
+                  <div
+                    className={`mt-6 bg-gradient-to-b from-[#1a0912] to-[#12080d] p-4 rounded-sm border border-purple-700/70 space-y-3 shadow-[0_0_20px_rgba(126,34,206,0.18)] ${
+                      abaMobile === 'completa' ||
+                      (abaMobile === 'vantagens' && vantGrupoMobile === 'trofeus')
+                        ? 'block'
+                        : 'hidden md:block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between gap-2 border-b border-purple-900/60 pb-2">
                       <h4 className="text-xs font-gothic font-bold uppercase tracking-wider text-amber-300 flex items-center gap-2">
                         <Trophy className="w-4 h-4 text-[#d4af37]" />
@@ -4101,11 +4472,22 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                       ))}
                     </div>
                   </div>
+                ) : (
+                  abaMobile === 'vantagens' &&
+                  vantGrupoMobile === 'trofeus' && (
+                    <div className="md:hidden mt-3 bg-[#140e11] p-4 rounded-sm border border-[#2d1217] text-xs text-[#8e8273] italic text-center">
+                      Nenhum troféu de Diablerie registrado ainda nesta ficha.
+                    </div>
+                  )
                 )}
               </div>
 
               {/* SEÇÃO DE QUALIDADES E DEFEITOS */}
-              <div className="bg-[#140e11] p-4 sm:p-5 rounded-sm border border-[#2d1217] space-y-4">
+              <div
+                className={`bg-[#140e11] p-4 sm:p-5 rounded-sm border border-[#2d1217] space-y-4 ${
+                  abaMobile === 'completa' || abaMobile === 'virtudes_qd' ? 'block' : 'hidden md:block'
+                }`}
+              >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#3b181b] pb-2">
                   <div>
                     <h3 className="text-sm sm:text-base font-gothic font-bold text-[#d4af37] tracking-wider uppercase flex items-center gap-2">
@@ -4384,9 +4766,19 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
               </div>
 
               {/* STATUS ATUAIS & VITALIDADE */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div
+                className={`grid grid-cols-1 lg:grid-cols-2 gap-6 ${
+                  abaMobile === 'completa' || abaMobile === 'status' || abaMobile === 'vitalidade'
+                    ? 'grid'
+                    : 'hidden md:grid'
+                }`}
+              >
                 {/* STATUS ATUAIS (Caminho, Força de Vontade, Sangue, Fraqueza) */}
-                <div className="bg-[#140e11] p-5 rounded-sm border border-[#2d1217] space-y-5">
+                <div
+                  className={`bg-[#140e11] p-5 rounded-sm border border-[#2d1217] space-y-5 ${
+                    abaMobile === 'completa' || abaMobile === 'status' ? 'block' : 'hidden md:block'
+                  }`}
+                >
                   <div className="flex items-center justify-between border-b border-[#3b181b] pb-2 flex-wrap gap-2">
                     <h3 className="text-md font-gothic font-bold text-[#d4af37] tracking-wider uppercase">
                       Status Atuais & Pontos
@@ -4404,6 +4796,32 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                     )}
                   </div>
 
+                  {abaMobile === 'status' && (
+                    <div className="grid md:hidden grid-cols-4 gap-1">
+                      {(
+                        [
+                          ['todos', 'Todos'],
+                          ['trilha', 'Trilha'],
+                          ['vontade', 'Vontade'],
+                          ['sangue', 'Sangue'],
+                        ] as const
+                      ).map(([chave, label]) => (
+                        <button
+                          key={chave}
+                          type="button"
+                          onClick={() => setStatusGrupoMobile(chave)}
+                          className={`py-1.5 px-1 rounded-xs border text-[10px] font-gothic font-bold uppercase cursor-pointer transition-colors ${
+                            statusGrupoMobile === chave
+                              ? 'bg-[#8b0000] border-[#ef4444] text-white'
+                              : 'bg-[#1a0f14] border-[#3b181b] text-[#a89f91]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   {feedbackSincronizacao && (
                     <div className="p-2 bg-green-950/80 border border-green-700/80 text-green-300 text-xs rounded-xs flex items-center gap-2 animate-fadeIn">
                       <CheckCircle className="w-4 h-4 text-green-400 shrink-0" />
@@ -4412,7 +4830,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   )}
 
                   {/* Trilha de Iluminação */}
-                  <div className="space-y-1.5">
+                  <div
+                    className={`space-y-1.5 ${
+                      abaMobile === 'status' && statusGrupoMobile !== 'todos' && statusGrupoMobile !== 'trilha'
+                        ? 'hidden md:block'
+                        : 'block'
+                    }`}
+                  >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex-1">
                         <SelectDarkAgesField
@@ -4447,7 +4871,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
 
                   {/* Força de Vontade */}
-                  <div className="space-y-2 border-t border-[#251419] pt-3">
+                  <div
+                    className={`space-y-2 border-t border-[#251419] pt-3 ${
+                      abaMobile === 'status' && statusGrupoMobile !== 'todos' && statusGrupoMobile !== 'vontade'
+                        ? 'hidden md:block'
+                        : 'block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between">
                       <div>
                         <span className="text-xs font-gothic font-bold uppercase tracking-wider text-[#a89f91] block">
@@ -4468,11 +4898,12 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                         readonly={!podeEditar}
                       />
                     </div>
-                    {/* Gasto Temporário de Força de Vontade */}
+                    {/* Gasto Temporário de Força de Vontade (sempre 10 quadrados no total) */}
                     <div className="pt-1">
                       <QuadradosStatus
                         label="Gastos Temporários de Vontade"
-                        total={ficha.forcaDeVontade}
+                        total={10}
+                        limiteAtivo={ficha.forcaDeVontade}
                         gastos={ficha.forcaDeVontadeGasta}
                         onChange={(g) =>
                           updateFicha((prev) => ({ ...prev, forcaDeVontadeGasta: g }))
@@ -4483,7 +4914,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
 
                   {/* Pontos de Sangue */}
-                  <div className="space-y-2 border-t border-[#251419] pt-3">
+                  <div
+                    className={`space-y-2 border-t border-[#251419] pt-3 ${
+                      abaMobile === 'status' && statusGrupoMobile !== 'todos' && statusGrupoMobile !== 'sangue'
+                        ? 'hidden md:block'
+                        : 'block'
+                    }`}
+                  >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-gothic font-bold uppercase tracking-wider text-[#ef4444]">
                         Pontos de Sangue (Gasto / Reserva)
@@ -4524,7 +4961,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                   </div>
 
                   {/* Fraqueza do Clã */}
-                  <div className="border-t border-[#251419] pt-3">
+                  <div
+                    className={`border-t border-[#251419] pt-3 ${
+                      abaMobile === 'status' && statusGrupoMobile !== 'todos'
+                        ? 'hidden md:block'
+                        : 'block'
+                    }`}
+                  >
                     <InlineField
                       label="Fraqueza do Clã"
                       value={ficha.fraqueza}
@@ -4538,7 +4981,13 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                 </div>
 
                 {/* VITALIDADE (Dano Contusão, Letal, Agravado) */}
-                <div className="bg-[#140e11] p-5 rounded-sm border border-[#2d1217]">
+                <div
+                  className={`bg-[#140e11] p-5 rounded-sm border border-[#2d1217] ${
+                    abaMobile === 'completa' || abaMobile === 'vitalidade'
+                      ? 'block'
+                      : 'hidden md:block'
+                  }`}
+                >
                   <VitalidadeSelector
                     niveis={ficha.vitalidade}
                     onChange={(niveisNovos) =>
@@ -7070,6 +7519,17 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
           modoEdicaoLivre={modoEdicaoLivre}
           onComprar={handleComprarMetaDisciplina}
           onFechar={() => setModalMetaDisciplinaAberto(false)}
+        />
+      )}
+
+      {/* Modal de Poderes/Testes/Efeitos da Disciplina Possuída (Aba Mobile 6. Disciplinas) */}
+      {disciplinaModalAtiva && (
+        <ModalPoderesDisciplinaFicha
+          nomeDisciplina={disciplinaModalAtiva.nome}
+          nivelEfetivo={disciplinaModalAtiva.nivelEfetivo}
+          nivelPermanente={disciplinaModalAtiva.nivelPermanente}
+          overrides={configMesa.overridesTestesDisciplinas}
+          onFechar={() => setDisciplinaModalAtiva(null)}
         />
       )}
     </div>

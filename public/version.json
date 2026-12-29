@@ -1,6 +1,6 @@
 {
-    "version":  "v1.47.0",
-    "versionCode":  1470,
-    "updatedAt":  "2026-12-28T23:02:00.000Z",
-    "changelog":  "feat(ficha): trava automaticamente campos do cabeçalho e botões de foto após finalizar (mantendo Refúgio livre e botão Foto visível apenas quando sem foto), adiciona liberação manual por ficha pelo Mestre com travamento automático ao salvar e amplia fontes do cabeçalho"
+    "version":  "v1.48.0",
+    "versionCode":  1480,
+    "updatedAt":  "2026-12-29T00:02:00.000Z",
+    "changelog":  "feat(ficha-mobile): adiciona menu com 12 abas e aba solo Vitalidade exclusivamente no celular (mantendo as 5 abas originais no computador), modal de poderes/testes por Disciplina possuída e trilha completa com 10 quadrados na Força de Vontade"
 }
