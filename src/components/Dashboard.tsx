@@ -6,19 +6,16 @@ import {
   Trash2,
   ExternalLink,
   RefreshCw,
-  Flame,
-  Zap,
   SlidersHorizontal,
   Castle,
   ScrollText,
   Wand2,
-  FileText,
   BookOpen,
   Award,
   Users,
   Trophy,
+  User as UserIcon,
 } from 'lucide-react';
-import { FotoPersonagem } from './FotoPersonagem';
 import { CaveiraOssosX } from './CaveiraOssosX';
 import { PainelAuditoriaMestre } from './PainelAuditoriaMestre';
 import { PainelJogadoresMestre } from './PainelJogadoresMestre';
@@ -30,9 +27,9 @@ import { PainelCronica } from './PainelCronica';
 import { SmoothReveal } from './SmoothReveal';
 import { ModalConfigAtalhosPersonagem } from './ModalConfigAtalhosPersonagem';
 import { ModalGeradorNpc } from './ModalGeradorNpc';
-import { ModalExtratoGastosMestre } from './ModalExtratoGastosMestre';
 import { ModalXpSessaoGeral } from './ModalXpSessaoGeral';
 import { ModalJogadoresSessao } from './ModalJogadoresSessao';
+import trofeuCaveiraDiablerie from '../assets/trofeu-caveira-diablerie.jpg';
 import {
   calcularDetalhesAtalho,
   ATALHOS_CARD_PADRAO,
@@ -71,7 +68,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [modalGeradorNpcAberto, setModalGeradorNpcAberto] = useState(false);
   const [modalXpGeralAberto, setModalXpGeralAberto] = useState(false);
   const [modalJogadoresSessaoAberto, setModalJogadoresSessaoAberto] = useState(false);
-  const [personagemExtrato, setPersonagemExtrato] = useState<Personagem | null>(null);
 
   const handleSalvarAtalhosPersonagem = async (novosAtalhos: AtalhoParadaDado[] | undefined) => {
     if (!personagemConfigurandoAtalhos) return;
@@ -152,34 +148,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     if (confirm(`Tem certeza que deseja destruir a ficha de "${nome}" nas chamas da Inquisição?`)) {
       await storageService.excluirPersonagem(id);
       setPersonagens((prev) => prev.filter((p) => p.id !== id));
-    }
-  };
-
-  const handleReabrirCriacao = (e: React.MouseEvent, id: string, nome: string) => {
-    e.stopPropagation();
-    if (
-      confirm(
-        `Deseja reabilitar o Modo de Criação para "${nome || 'este personagem'}"? O jogador poderá redistribuir atributos, habilidades, disciplinas e pontos bônus livremente.`
-      )
-    ) {
-      const atualizado = storageService.reabrirModoCriacao(id);
-      if (atualizado) {
-        setPersonagens((prev) => prev.map((p) => (p.id === id ? atualizado : p)));
-      }
-    }
-  };
-
-  const handleTravarCriacao = (e: React.MouseEvent, id: string, nome: string) => {
-    e.stopPropagation();
-    if (
-      confirm(
-        `Deseja finalizar/travar o Modo de Criação de "${nome || 'este personagem'}"? A ficha passará para o modo de jogo padrão.`
-      )
-    ) {
-      const atualizado = storageService.travarModoCriacao(id);
-      if (atualizado) {
-        setPersonagens((prev) => prev.map((p) => (p.id === id ? atualizado : p)));
-      }
     }
   };
 
@@ -771,7 +739,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 const vit = getStatusVitalidade(p);
                 const sangueDisp = p.pontosDeSangueAtual;
                 const sangueMax = p.pontosDeSangueMax;
-                const isEmCriacao = p.tipo !== 'npc' && p.criacao?.status === 'em_criacao';
                 const atalhos = (
                   p.atalhosCard && p.atalhosCard.length > 0
                     ? p.atalhosCard
@@ -781,149 +748,140 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 ).filter((a) => podeExibirAtalho(p, a));
                 const forcaVontadeAtual =
                   (p.forcaDeVontade || 1) - (p.forcaDeVontadeGasta || 0);
+                const nomeExibido = p.nome || 'Sem Nome';
+                const trilhaNome = (p.caminho || 'Humanidade').trim() || 'Humanidade';
+                const almaManchada = temAlmaManchadaDiablerieVisivel(p);
+
+                const tamanhoFonteNome =
+                  nomeExibido.length <= 13
+                    ? '15px'
+                    : nomeExibido.length <= 17
+                    ? '13px'
+                    : nomeExibido.length <= 22
+                    ? '11px'
+                    : nomeExibido.length <= 28
+                    ? '9.5px'
+                    : '8.5px';
+
+                const tamanhoFonteTrilhaPx = Math.max(
+                  5.4,
+                  Math.min(9.5, 108 / Math.max(trilhaNome.length, 1))
+                );
 
                 return (
                   <div
                     key={p.id}
                     onClick={() => onAbrirFicha(p.id)}
-                    className="group relative bg-[#130d10] border border-[#2b1418] hover:border-[#8b0000] transition-all duration-300 rounded-sm p-4 sm:p-5 shadow-lg hover:shadow-[0_4px_25px_rgba(139,0,0,0.3)] flex flex-col justify-between cursor-pointer overflow-hidden touch-manipulation"
+                    className="group relative bg-[#130d10] border border-[#2b1418] hover:border-[#8b0000] transition-all duration-300 rounded-sm shadow-lg hover:shadow-[0_4px_25px_rgba(139,0,0,0.3)] flex flex-col justify-between cursor-pointer overflow-hidden touch-manipulation"
                   >
                     {/* Linha de Sangue Decorativa no Topo */}
-                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[#8b0000] to-transparent opacity-50 group-hover:opacity-100 transition-opacity" />
+                    <div className="pointer-events-none absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[#8b0000] to-transparent opacity-50 group-hover:opacity-100 transition-opacity z-10" />
 
-                    <div className="space-y-3.5">
-                      {/* Cabeçalho do Card com Foto + Nome */}
-                      <div className="flex items-start gap-3">
-                        <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                          <FotoPersonagem
-                            foto={p.foto}
-                            nome={p.nome}
-                            tamanho="sm"
-                            podeEditar={false}
-                            almaManchada={temAlmaManchadaDiablerieVisivel(p)}
-                          />
+                    <div className="flex flex-col">
+                      {/* Área Superior: Foto grande sem sobras nem divisória + Identificação e Sangue/Vontade/Trilha colados */}
+                      <div className="flex items-stretch min-h-[168px] sm:min-h-[178px]">
+                        {/* Foto flush de cima até o limite dos atalhos (sem borda clara divisória) */}
+                        <div
+                          title={almaManchada ? 'Alma manchada pela Diablerie' : undefined}
+                          className={`relative w-[118px] sm:w-[132px] shrink-0 overflow-hidden bg-[#140e11] flex items-center justify-center ${
+                            almaManchada
+                              ? 'shadow-[inset_0_0_0_3px_#000000,inset_0_0_16px_6px_rgba(0,0,0,0.9)]'
+                              : ''
+                          }`}
+                        >
+                          {p.foto ? (
+                            <img
+                              src={p.foto}
+                              alt={nomeExibido}
+                              className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="flex flex-col items-center justify-center text-[#706456] p-2 text-center">
+                              <UserIcon className="w-10 h-10 text-[#522228] mb-1" />
+                              <span className="text-[9px] font-gothic uppercase tracking-wider text-[#a89f91]">
+                                Sem Retrato
+                              </span>
+                            </div>
+                          )}
+                          {almaManchada && (
+                            <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_14px_5px_rgba(0,0,0,0.88)] ring-1 ring-inset ring-black z-[5]" />
+                          )}
                         </div>
 
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-1">
-                            <h3 className="text-base sm:text-lg font-gothic font-bold text-[#d4af37] group-hover:text-white transition-colors truncate">
-                              {p.nome || 'Sem Nome'}
+                        {/* Coluna Direita: Identificação + Selo Diablerie Ativa + Bloco Sangue/Vontade/Trilha colado da foto à borda direita */}
+                        <div className="flex-1 min-w-0 flex flex-col justify-between">
+                          <div className="px-2.5 sm:px-3 pt-2.5 pb-1.5 space-y-0.5 min-w-0 flex-1 flex flex-col justify-center">
+                            <h3
+                              className="font-gothic font-bold text-[#d4af37] group-hover:text-white transition-colors whitespace-nowrap overflow-hidden leading-tight tracking-tight"
+                              style={{ fontSize: tamanhoFonteNome }}
+                              title={nomeExibido}
+                            >
+                              {nomeExibido}
                             </h3>
-                            {p.tipo === 'npc' ? (
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-[#3f1620] text-[#d4af37] border border-[#722f37] shrink-0">
-                                NPC • Modo Livre
-                              </span>
-                            ) : isEmCriacao ? (
-                              <div className="flex items-center gap-1 shrink-0">
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-amber-950/80 text-amber-300 border border-amber-600">
-                                  Em Criação
+
+                            <p className="text-[11px] sm:text-xs text-[#a89f91] italic truncate">
+                              {p.cla || 'Sem Clã'}
+                            </p>
+
+                            <p className="text-[11px] sm:text-xs text-[#8e8273] truncate">
+                              {p.geracao || 'Geração Indefinida'}
+                            </p>
+
+                            <p className="text-[10px] sm:text-[11px] text-[#706456] truncate">
+                              Jogador:{' '}
+                              <strong className="text-[#ded6cb]">{p.jogador || p.usuarioNome}</strong>
+                            </p>
+
+                            {p.diablerieAtiva && (usuarioAtual.role === 'mestre' || p.usuarioId === usuarioAtual.id) && (
+                              <div className="pt-1">
+                                <span
+                                  className="block w-full px-1.5 py-0.5 rounded-xs text-[9px] font-bold uppercase bg-purple-950/90 text-purple-200 border border-purple-500 truncate text-center"
+                                  title={`Diablerie Ativa (${p.diablerieAtiva.alvoNome})`}
+                                >
+                                  🩸 Diablerie Ativa ({p.diablerieAtiva.alvoNome})
                                 </span>
-                                {usuarioAtual.role === 'mestre' && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setPersonagemExtrato(p);
-                                      }}
-                                      title="Ver extrato completo de pontos iniciais e bônus gastos"
-                                      className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-[#1f1728] hover:bg-[#2d203b] text-purple-300 border border-purple-600 cursor-pointer transition-colors flex items-center gap-1"
-                                    >
-                                      <FileText className="w-2.5 h-2.5 text-purple-300" />
-                                      <span>Extrato</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => handleTravarCriacao(e, p.id, p.nome)}
-                                      title="Travar criação e colocar em modo jogo"
-                                      className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-[#182e1d] hover:bg-[#23472b] text-green-300 border border-green-600 cursor-pointer transition-colors"
-                                    >
-                                      Travar
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            ) : (
-                              <div className="flex items-center gap-1 shrink-0">
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-green-950/40 text-green-400 border border-green-800">
-                                  Pronto
-                                </span>
-                                {usuarioAtual.role === 'mestre' && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setPersonagemExtrato(p);
-                                      }}
-                                      title="Ver extrato completo de pontos iniciais e bônus gastos"
-                                      className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-[#1f1728] hover:bg-[#2d203b] text-purple-300 border border-purple-600 cursor-pointer transition-colors flex items-center gap-1"
-                                    >
-                                      <FileText className="w-2.5 h-2.5 text-purple-300" />
-                                      <span>Extrato</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => handleReabrirCriacao(e, p.id, p.nome)}
-                                      title="Reabrir modo de criação para o jogador poder redistribuir pontos"
-                                      className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-[#331c12] hover:bg-[#4d2919] text-amber-300 border border-amber-600 cursor-pointer transition-colors"
-                                    >
-                                      Reabrir Criação
-                                    </button>
-                                  </>
-                                )}
                               </div>
                             )}
                           </div>
 
-                          <p className="text-xs text-[#8e8273] italic truncate">
-                            {p.cla || 'Sem Clã'} • {p.geracao || 'Geração Indefinida'}
-                          </p>
+                          {/* Resumo Vital: Sangue, Vontade e Trilha por extenso, 3 colunas iguais coladas da foto à borda direita */}
+                          <div className="grid grid-cols-3 border-t border-[#2b1418] bg-[#0b0809] divide-x divide-[#251419] text-center">
+                            <div className="py-2 px-0.5 min-w-0 flex flex-col items-center justify-center">
+                              <span className="font-gothic uppercase text-[#ef4444] font-bold leading-none whitespace-nowrap tracking-tight text-[9px] sm:text-[9.5px]">
+                                Sangue
+                              </span>
+                              <span className="text-xs font-mono font-bold text-[#fca5a5] mt-1 leading-none">
+                                {sangueDisp}/{sangueMax}
+                              </span>
+                            </div>
 
-                          <p className="text-[10px] text-[#706456] truncate mt-0.5">
-                            Jogador:{' '}
-                            <strong className="text-[#ded6cb]">{p.jogador || p.usuarioNome}</strong>
-                          </p>
-                          {p.diablerieAtiva && (usuarioAtual.role === 'mestre' || p.usuarioId === usuarioAtual.id) && (
-                            <span className="inline-block mt-1 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase bg-purple-950/90 text-purple-200 border border-purple-500">
-                              🩸 Diablerie Ativa ({p.diablerieAtiva.alvoNome})
-                            </span>
-                          )}
+                            <div className="py-2 px-0.5 min-w-0 flex flex-col items-center justify-center">
+                              <span className="font-gothic uppercase text-[#d4af37] font-bold leading-none whitespace-nowrap tracking-tight text-[9px] sm:text-[9.5px]">
+                                Vontade
+                              </span>
+                              <span className="text-xs font-mono font-bold text-[#fef08a] mt-1 leading-none">
+                                {forcaVontadeAtual}/{p.forcaDeVontade || 1}
+                              </span>
+                            </div>
+
+                            <div className="py-2 px-0.5 min-w-0 flex flex-col items-center justify-center">
+                              <span
+                                className="font-gothic uppercase text-[#a89f91] font-bold leading-none whitespace-nowrap tracking-tight"
+                                style={{ fontSize: `${tamanhoFonteTrilhaPx.toFixed(2)}px` }}
+                                title={trilhaNome}
+                              >
+                                {trilhaNome}
+                              </span>
+                              <span className="text-xs font-mono font-bold text-[#ded6cb] mt-1 leading-none">
+                                Nv. {p.caminhoNivel || 1}
+                              </span>
+                            </div>
+                          </div>
                         </div>
                       </div>
 
-                      {/* Resumo Vital: Sangue, Vontade e Caminho */}
-                      <div className="grid grid-cols-3 gap-1.5 bg-[#0b0809] p-2 rounded-xs border border-[#251419] text-center">
-                        <div className="flex flex-col items-center">
-                          <span className="text-[9px] font-gothic uppercase text-[#ef4444] font-bold flex items-center gap-0.5">
-                            <Flame className="w-2.5 h-2.5" /> Sangue
-                          </span>
-                          <span className="text-xs font-mono font-bold text-[#fca5a5]">
-                            {sangueDisp}/{sangueMax}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-col items-center border-x border-[#251419]">
-                          <span className="text-[9px] font-gothic uppercase text-[#d4af37] font-bold flex items-center gap-0.5">
-                            <Zap className="w-2.5 h-2.5" /> Vontade
-                          </span>
-                          <span className="text-xs font-mono font-bold text-[#fef08a]">
-                            {forcaVontadeAtual}/{p.forcaDeVontade || 1}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-col items-center">
-                          <span className="text-[9px] font-gothic uppercase text-[#a89f91] font-bold">
-                            {p.caminho || 'Humanidade'}
-                          </span>
-                          <span className="text-xs font-mono font-bold text-[#ded6cb]">
-                            Nv. {p.caminhoNivel || 1}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Resumo Numérico das Características Mais Usadas em Testes */}
-                      <div className="space-y-1.5 pt-1">
+                      {/* Resumo Numérico das Características Mais Usadas em Testes (Área de Atalhos Inalterada) */}
+                      <div className="space-y-1.5 px-4 sm:px-5 pt-3 border-t border-[#251419]">
                         <div className="flex items-center justify-between">
                           <span className="text-[9px] font-gothic uppercase tracking-wider text-[#706456] block">
                             Paradas de Dados {p.atalhosCard && p.atalhosCard.length > 0 ? '(Personalizadas)' : ''}
@@ -1015,40 +973,55 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         </div>
                       </div>
 
-                      {/* Card Troféu de Diablerie na conta do jogador e visão do Mestre */}
+                      {/* Mini-cards Troféu de Diablerie (4 lado a lado com arte de caveira Nano Banana como marca d'água) */}
                       {(p.trofeusDiablerie?.length || 0) > 0 &&
                         (usuarioAtual.role === 'mestre' || p.usuarioId === usuarioAtual.id) && (
-                          <div className="bg-gradient-to-r from-[#1d0a14] via-[#15080f] to-[#1d0a14] border border-purple-700/70 rounded-xs p-2.5 space-y-1.5 shadow-inner">
+                          <div className="px-4 sm:px-5 pt-3 space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-gothic font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                                <Trophy className="w-3.5 h-3.5 text-[#d4af37] shrink-0" />
-                                <span>Troféu de Diablerie</span>
+                              <span className="text-[9px] font-gothic font-bold uppercase tracking-wider text-amber-300/90 flex items-center gap-1">
+                                <Trophy className="w-3 h-3 text-[#d4af37] shrink-0" />
+                                <span>Troféus de Diablerie</span>
                               </span>
-                              <span className="text-[9px] font-mono text-purple-200 bg-purple-950/80 border border-purple-700/70 px-1.5 py-0.2 rounded-xs">
+                              <span className="text-[9px] font-mono text-red-200 bg-red-950/70 border border-red-900/70 px-1.5 py-0.2 rounded-xs">
                                 {p.trofeusDiablerie?.length}
                               </span>
                             </div>
-                            <div className="space-y-1">
-                              {p.trofeusDiablerie?.map((trf) => (
-                                <div
-                                  key={trf.id}
-                                  className="text-[11px] bg-black/45 border border-red-950/80 rounded-xs px-2 py-1 flex items-center justify-between gap-2"
-                                >
-                                  <span className="font-bold text-white truncate">
-                                    Diablerizou: <span className="text-amber-300">{trf.alvoNome}</span>
-                                  </span>
-                                  <span className="text-[9px] font-mono text-purple-200 shrink-0">
-                                    {[trf.alvoCla, trf.alvoGeracao].filter(Boolean).join(' • ')}
-                                  </span>
-                                </div>
-                              ))}
+                            <div className="grid grid-cols-4 gap-1.5">
+                              {p.trofeusDiablerie?.map((trf) => {
+                                const vitimaNome = trf.alvoNome || 'Cainita';
+                                const detalhes = [trf.alvoCla, trf.alvoGeracao]
+                                  .filter(Boolean)
+                                  .join(' • ');
+                                return (
+                                  <div
+                                    key={trf.id}
+                                    title={`Diablerizou: ${vitimaNome}${detalhes ? ` (${detalhes})` : ''}`}
+                                    className="relative overflow-hidden h-[66px] sm:h-[72px] rounded-xs border border-red-900/80 hover:border-[#d4af37]/80 bg-[#0b0406] flex items-center justify-center p-1 text-center shadow-inner transition-colors"
+                                  >
+                                    <img
+                                      src={trofeuCaveiraDiablerie}
+                                      alt=""
+                                      aria-hidden="true"
+                                      className="pointer-events-none select-none absolute inset-0 w-full h-full object-contain opacity-65 mix-blend-lighten scale-105"
+                                    />
+                                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-black/30" />
+                                    <span
+                                      className={`relative z-10 font-gothic font-black uppercase text-amber-100 leading-tight drop-shadow-[0_1px_5px_rgba(0,0,0,1)] break-words line-clamp-2 ${
+                                        vitimaNome.length > 11 ? 'text-[8.5px]' : 'text-[10px]'
+                                      }`}
+                                    >
+                                      {vitimaNome}
+                                    </span>
+                                  </div>
+                                );
+                              })}
                             </div>
                           </div>
                         )}
                     </div>
 
                     {/* Rodapé do Card com Ações */}
-                    <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-[#251419]">
+                    <div className="flex items-center justify-between gap-2 mt-4 px-4 sm:px-5 pt-3 pb-4 border-t border-[#251419]">
                       <span className="text-[10px] text-[#706456]">
                         Atualizado em {new Date(p.updatedAt).toLocaleDateString('pt-BR')}
                       </span>
@@ -1109,21 +1082,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
             setPersonagens((prev) => [npc, ...prev]);
             setModalGeradorNpcAberto(false);
             onAbrirFicha(npc.id);
-          }}
-        />
-      )}
-
-      {/* Modal Extrato de Gastos (Exclusivo Mestre) */}
-      {personagemExtrato && (
-        <ModalExtratoGastosMestre
-          ficha={personagemExtrato}
-          config={config}
-          onFechar={() => setPersonagemExtrato(null)}
-          onReabrirCriacao={(id) => {
-            const atualizado = storageService.reabrirModoCriacao(id);
-            if (atualizado) {
-              setPersonagens((prev) => prev.map((item) => (item.id === id ? atualizado : item)));
-            }
           }}
         />
       )}

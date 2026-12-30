@@ -1,6 +1,6 @@
 {
-    "version":  "v1.54.0",
-    "versionCode":  1540,
-    "updatedAt":  "2026-12-30T23:18:00.000Z",
-    "changelog":  "feat(busca-global-mestre): busca por nome, clã, geração ou jogador no perfil do Mestre passa a retornar resultados de todas as abas (NPCs e Jogadores), incluindo nome de login"
+    "version":  "v1.55.0",
+    "versionCode":  1550,
+    "updatedAt":  "2026-12-30T23:44:00.000Z",
+    "changelog":  "feat(card-personagem-trofeu): foto grande sem sobras nem linha branca divisória, remove selos administrativos do card, nome/Vontade/Trilha completos em linha única, selo Diablerie Ativa no texto e mini-cards 4 por linha de Troféus de Diablerie com arte Nano Banana"
 }
