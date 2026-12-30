@@ -16,7 +16,6 @@ import {
   BookOpen,
   Award,
   Users,
-  Compass,
   Trophy,
 } from 'lucide-react';
 import { FotoPersonagem } from './FotoPersonagem';
@@ -259,53 +258,114 @@ export const Dashboard: React.FC<DashboardProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-4 py-6 sm:py-8 space-y-6">
       {/* Cabeçalho do Dashboard */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#3b181b] pb-5">
-        <div>
-          <div className="flex items-center gap-3">
-            <h2 className="text-2xl sm:text-3xl font-gothic font-black text-[#d4af37] tracking-wider">
-              {usuarioAtual.role === 'mestre' ? 'Crônicas do Mestre' : 'Meus Personagens'}
-            </h2>
+      {usuarioAtual.role === 'mestre' ? (
+        <div className="space-y-3 border-b border-[#3b181b] pb-4">
+          {/* Linha superior: 5 botões sem ícones acima do título */}
+          <div className="grid grid-cols-[minmax(0,0.86fr)_minmax(0,0.9fr)_minmax(0,1.24fr)_minmax(0,0.92fr)_minmax(0,1.08fr)] sm:flex sm:flex-nowrap gap-1 sm:gap-2">
             <button
               type="button"
-              onClick={() => sincronizar(false)}
-              disabled={sincronizando}
-              title="Sincronizar com Cloudflare D1"
-              className="p-1.5 bg-[#181115] hover:bg-[#251419] border border-[#3b181b] text-[#d4af37] rounded-xs cursor-pointer transition-transform active:rotate-180"
+              onClick={() => setAbaPrincipal(abaPrincipal === 'elisio' ? 'fichas' : 'elisio')}
+              className={`sm:flex-1 min-w-0 px-1 sm:px-3 py-2 text-[10px] sm:text-xs font-gothic font-bold uppercase tracking-tight sm:tracking-wider rounded-xs transition-all cursor-pointer shadow-sm touch-manipulation border whitespace-nowrap overflow-hidden text-center ${
+                abaPrincipal === 'elisio'
+                  ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_12px_rgba(212,175,55,0.4)]'
+                  : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
+              }`}
+              title="Acessar História e Hierarquia do Elísio"
             >
-              <RefreshCw className={`w-4 h-4 ${sincronizando ? 'animate-spin' : ''}`} />
+              Elísio
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAbaPrincipal(abaPrincipal === 'livros' ? 'fichas' : 'livros')}
+              className={`sm:flex-1 min-w-0 px-1 sm:px-3 py-2 text-[10px] sm:text-xs font-gothic font-bold uppercase tracking-tight sm:tracking-wider rounded-xs transition-all cursor-pointer shadow-sm touch-manipulation border whitespace-nowrap overflow-hidden text-center ${
+                abaPrincipal === 'livros'
+                  ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_12px_rgba(212,175,55,0.4)]'
+                  : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
+              }`}
+              title="Biblioteca: Obras Canônicas e E-Books (Idade das Trevas, A Máscara, Camarilla e Livro de Nod)"
+            >
+              Livros
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAbaPrincipal(abaPrincipal === 'bestiario' ? 'fichas' : 'bestiario')}
+              className={`sm:flex-1 min-w-0 px-1 sm:px-3 py-2 text-[9px] sm:text-xs font-gothic font-bold uppercase tracking-tight sm:tracking-wider rounded-xs transition-all cursor-pointer shadow-sm touch-manipulation border whitespace-nowrap overflow-hidden text-center ${
+                abaPrincipal === 'bestiario'
+                  ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_12px_rgba(212,175,55,0.4)]'
+                  : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
+              }`}
+              title="Bestiário Exclusivo do Mestre (Desafios e Antagonistas da 1ª Edição)"
+            >
+              Bestiário
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAbaPrincipal(abaPrincipal === 'testes' ? 'fichas' : 'testes')}
+              className={`sm:flex-1 min-w-0 px-1 sm:px-3 py-2 text-[10px] sm:text-xs font-gothic font-bold uppercase tracking-tight sm:tracking-wider rounded-xs transition-all cursor-pointer shadow-sm touch-manipulation border whitespace-nowrap overflow-hidden text-center ${
+                abaPrincipal === 'testes'
+                  ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_12px_rgba(212,175,55,0.4)]'
+                  : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
+              }`}
+              title="Consultar Tabelas de Testes, Combate, Frenesi e Sistemas"
+            >
+              Testes
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAbaPrincipal(abaPrincipal === 'cronica' ? 'fichas' : 'cronica')}
+              className={`sm:flex-1 min-w-0 px-1 sm:px-3 py-2 text-[10px] sm:text-xs font-gothic font-bold uppercase tracking-tight sm:tracking-wider rounded-xs transition-all cursor-pointer shadow-sm touch-manipulation border whitespace-nowrap overflow-hidden text-center ${
+                abaPrincipal === 'cronica'
+                  ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_12px_rgba(212,175,55,0.4)]'
+                  : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
+              }`}
+              title="Crônica Exclusiva do Mestre (Cenários, Edifícios e NPCs)"
+            >
+              Crônica
             </button>
           </div>
-          <p className="text-xs sm:text-sm text-[#a89f91] mt-1 font-serif">
-            {usuarioAtual.role === 'mestre'
-              ? 'Painel Geral do Narrador: supervisão em tempo real de fichas, alterações e jogadores.'
-              : `Gerenciando as linhagens pertencentes a ${usuarioAtual.nome}.`}
-          </p>
-        </div>
 
-        {/* Botões de Ação para Criar Fichas (Convidar e Configurar Pontos já estão no Navbar) */}
-        <div className="flex flex-wrap items-center gap-2">
-          {usuarioAtual.role === 'mestre' && (
-            <>
+          {/* Linha do título + ações principais (Gerar NPC, Sessão, Distribuir XP na mesma linha) */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <h2 className="text-2xl sm:text-3xl font-gothic font-black text-[#d4af37] tracking-wider">
+                Crônicas do Mestre
+              </h2>
+              <button
+                type="button"
+                onClick={() => sincronizar(false)}
+                disabled={sincronizando}
+                title="Sincronizar com Cloudflare D1"
+                className="p-1.5 bg-[#181115] hover:bg-[#251419] border border-[#3b181b] text-[#d4af37] rounded-xs cursor-pointer transition-transform active:rotate-180"
+              >
+                <RefreshCw className={`w-4 h-4 ${sincronizando ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-nowrap sm:items-center sm:gap-2">
               <button
                 type="button"
                 onClick={() => setModalGeradorNpcAberto(true)}
-                className="px-3 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs border border-purple-700 bg-purple-950/90 hover:bg-purple-900 text-purple-100 transition-all flex items-center gap-1.5 cursor-pointer shadow-[0_0_12px_rgba(168,85,247,0.35)] touch-manipulation"
+                className="justify-center px-1.5 sm:px-3 py-2 text-[10px] sm:text-xs font-gothic font-bold uppercase tracking-tight sm:tracking-wider rounded-xs border border-purple-700 bg-purple-950/90 hover:bg-purple-900 text-purple-100 transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer shadow-[0_0_12px_rgba(168,85,247,0.35)] touch-manipulation whitespace-nowrap"
                 title="Gerar NPC completo automaticamente por Geração, Clã e Arquétipo (Exclusivo Mestre)"
               >
-                <Wand2 className="w-3.5 h-3.5 text-[#d4af37]" />
+                <Wand2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#d4af37] shrink-0" />
                 <span>Gerar NPC</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setModalJogadoresSessaoAberto(true)}
-                className="px-3 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs border border-amber-700 bg-[#27180d] hover:bg-[#3d2514] text-amber-200 transition-all flex items-center gap-1.5 cursor-pointer shadow-[0_0_12px_rgba(212,175,55,0.25)] touch-manipulation"
+                className="justify-center px-1.5 sm:px-3 py-2 text-[10px] sm:text-xs font-gothic font-bold uppercase tracking-tight sm:tracking-wider rounded-xs border border-amber-700 bg-[#27180d] hover:bg-[#3d2514] text-amber-200 transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer shadow-[0_0_12px_rgba(212,175,55,0.25)] touch-manipulation whitespace-nowrap"
                 title="Marcar jogadores e personagens presentes na sessão/missão"
               >
-                <Users className="w-3.5 h-3.5 text-[#d4af37]" />
-                <span>Jogadores da Sessão</span>
+                <Users className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#d4af37] shrink-0" />
+                <span>Sessão</span>
                 {countPresentesSessao > 0 && (
-                  <span className="px-1.5 py-0.2 bg-[#d4af37] text-black rounded-full text-[10px] font-mono font-black">
+                  <span className="px-1.5 py-0.2 bg-[#d4af37] text-black rounded-full text-[9px] sm:text-[10px] font-mono font-black shrink-0">
                     {countPresentesSessao}
                   </span>
                 )}
@@ -314,110 +374,89 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <button
                 type="button"
                 onClick={() => setModalXpGeralAberto(true)}
-                className="px-3 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs border border-emerald-800 bg-emerald-950/90 hover:bg-emerald-900 text-emerald-100 transition-all flex items-center gap-1.5 cursor-pointer shadow-[0_0_12px_rgba(16,185,129,0.35)] touch-manipulation"
+                className="justify-center px-1.5 sm:px-3 py-2 text-[10px] sm:text-xs font-gothic font-bold uppercase tracking-tight sm:tracking-wider rounded-xs border border-emerald-800 bg-emerald-950/90 hover:bg-emerald-900 text-emerald-100 transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer shadow-[0_0_12px_rgba(16,185,129,0.35)] touch-manipulation whitespace-nowrap"
                 title="Distribuir XP da Sessão e/ou XP da Missão para os jogadores marcados"
               >
-                <Award className="w-3.5 h-3.5 text-emerald-300" />
+                <Award className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-300 shrink-0" />
                 <span>Distribuir XP</span>
               </button>
-            </>
-          )}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#3b181b] pb-5">
+          <div>
+            <div className="flex items-center gap-3">
+              <h2 className="text-2xl sm:text-3xl font-gothic font-black text-[#d4af37] tracking-wider">
+                Meus Personagens
+              </h2>
+              <button
+                type="button"
+                onClick={() => sincronizar(false)}
+                disabled={sincronizando}
+                title="Sincronizar com Cloudflare D1"
+                className="p-1.5 bg-[#181115] hover:bg-[#251419] border border-[#3b181b] text-[#d4af37] rounded-xs cursor-pointer transition-transform active:rotate-180"
+              >
+                <RefreshCw className={`w-4 h-4 ${sincronizando ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+            <p className="text-xs sm:text-sm text-[#a89f91] mt-1 font-serif">
+              Gerenciando as linhagens pertencentes a {usuarioAtual.nome}.
+            </p>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => onCriarNovo('jogador')}
-            className="px-4 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs bg-[#8b0000] hover:bg-[#a30d12] text-white transition-all flex items-center gap-1.5 cursor-pointer shadow-[0_0_15px_rgba(239,68,68,0.4)] touch-manipulation"
-          >
-            <Skull className="w-4 h-4" />
-            <span>Criar Cainita</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setAbaPrincipal(abaPrincipal === 'elisio' ? 'fichas' : 'elisio')}
-            className={`px-4 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-md touch-manipulation border ${
-              abaPrincipal === 'elisio'
-                ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_15px_rgba(212,175,55,0.4)]'
-                : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
-            }`}
-            title="Acessar História e Hierarquia do Elísio"
-          >
-            <Castle className={`w-4 h-4 ${abaPrincipal === 'elisio' ? 'text-black' : 'text-[#ef4444]'}`} />
-            <span>Elísio</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setAbaPrincipal(abaPrincipal === 'testes' ? 'fichas' : 'testes')}
-            className={`px-4 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-md touch-manipulation border ${
-              abaPrincipal === 'testes'
-                ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_15px_rgba(212,175,55,0.4)]'
-                : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
-            }`}
-            title="Consultar Tabelas de Testes, Combate, Frenesi e Sistemas"
-          >
-            <ScrollText className={`w-4 h-4 ${abaPrincipal === 'testes' ? 'text-black' : 'text-[#ef4444]'}`} />
-            <span>Testes</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setAbaPrincipal(abaPrincipal === 'livros' ? 'fichas' : 'livros')}
-            className={`px-4 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-md touch-manipulation border ${
-              abaPrincipal === 'livros'
-                ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_15px_rgba(212,175,55,0.4)]'
-                : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
-            }`}
-            title="Biblioteca: Obras Canônicas e E-Books (Idade das Trevas, A Máscara, Camarilla e Livro de Nod)"
-          >
-            <BookOpen className={`w-4 h-4 ${abaPrincipal === 'livros' ? 'text-black' : 'text-[#ef4444]'}`} />
-            <span>Livros</span>
-          </button>
-
-          {usuarioAtual.role === 'mestre' && (
-            <>
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setAbaPrincipal(abaPrincipal === 'bestiario' ? 'fichas' : 'bestiario')}
-              className={`px-4 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-md touch-manipulation border ${
-                abaPrincipal === 'bestiario'
-                  ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_15px_rgba(212,175,55,0.4)]'
-                  : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
-              }`}
-              title="Bestiário Exclusivo do Mestre (Desafios e Antagonistas da 1ª Edição)"
+              onClick={() => onCriarNovo('jogador')}
+              className="px-4 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs bg-[#8b0000] hover:bg-[#a30d12] text-white transition-all flex items-center gap-1.5 cursor-pointer shadow-[0_0_15px_rgba(239,68,68,0.4)] touch-manipulation"
             >
-              <Skull className={`w-4 h-4 ${abaPrincipal === 'bestiario' ? 'text-black' : 'text-[#ef4444]'}`} />
-              <span>Bestiário</span>
-              {(config.bestiarioAtivos?.length || 0) > 0 && (
-                <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                    abaPrincipal === 'bestiario'
-                      ? 'bg-black/20 text-black font-bold'
-                      : 'bg-black/40 text-red-300 border border-red-700/60'
-                  }`}
-                >
-                  {config.bestiarioAtivos?.length}
-                </span>
-              )}
+              <Skull className="w-4 h-4" />
+              <span>Criar Cainita</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setAbaPrincipal(abaPrincipal === 'cronica' ? 'fichas' : 'cronica')}
+              onClick={() => setAbaPrincipal(abaPrincipal === 'elisio' ? 'fichas' : 'elisio')}
               className={`px-4 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-md touch-manipulation border ${
-                abaPrincipal === 'cronica'
+                abaPrincipal === 'elisio'
                   ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_15px_rgba(212,175,55,0.4)]'
                   : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
               }`}
-              title="Crônica Exclusiva do Mestre (Cenários, Edifícios e NPCs)"
+              title="Acessar História e Hierarquia do Elísio"
             >
-              <Compass className={`w-4 h-4 ${abaPrincipal === 'cronica' ? 'text-black' : 'text-[#ef4444]'}`} />
-              <span>Crônica</span>
+              <Castle className={`w-4 h-4 ${abaPrincipal === 'elisio' ? 'text-black' : 'text-[#ef4444]'}`} />
+              <span>Elísio</span>
             </button>
-            </>
-          )}
 
-          {usuarioAtual.role !== 'mestre' && (
+            <button
+              type="button"
+              onClick={() => setAbaPrincipal(abaPrincipal === 'testes' ? 'fichas' : 'testes')}
+              className={`px-4 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-md touch-manipulation border ${
+                abaPrincipal === 'testes'
+                  ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_15px_rgba(212,175,55,0.4)]'
+                  : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
+              }`}
+              title="Consultar Tabelas de Testes, Combate, Frenesi e Sistemas"
+            >
+              <ScrollText className={`w-4 h-4 ${abaPrincipal === 'testes' ? 'text-black' : 'text-[#ef4444]'}`} />
+              <span>Testes</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAbaPrincipal(abaPrincipal === 'livros' ? 'fichas' : 'livros')}
+              className={`px-4 py-2 text-xs font-gothic font-bold uppercase tracking-wider rounded-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-md touch-manipulation border ${
+                abaPrincipal === 'livros'
+                  ? 'bg-[#d4af37] text-black border-[#d4af37] shadow-[0_0_15px_rgba(212,175,55,0.4)]'
+                  : 'bg-[#241318] hover:bg-[#341820] text-[#d4af37] border-[#522228] hover:border-[#8b0000]'
+              }`}
+              title="Biblioteca: Obras Canônicas e E-Books (Idade das Trevas, A Máscara, Camarilla e Livro de Nod)"
+            >
+              <BookOpen className={`w-4 h-4 ${abaPrincipal === 'livros' ? 'text-black' : 'text-[#ef4444]'}`} />
+              <span>Livros</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setAbaPrincipal(abaPrincipal === 'tabela_xp' ? 'fichas' : 'tabela_xp')}
@@ -431,9 +470,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <Award className={`w-4 h-4 ${abaPrincipal === 'tabela_xp' ? 'text-black' : 'text-[#ef4444]'}`} />
               <span>Tabela de XP</span>
             </button>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       <SmoothReveal triggerKey={abaPrincipal} variant="tab" animateOnMount={false}>
       {abaPrincipal === 'elisio' ? (
@@ -557,8 +596,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
 
             {/* Abas de Filtragem de Personagens */}
-            <div className="flex flex-wrap items-center gap-1.5 text-xs shrink-0">
-              {usuarioAtual.role === 'mestre' && (
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 text-xs shrink-0">
+              {usuarioAtual.role === 'mestre' ? (
                 <button
                   type="button"
                   onClick={() => setFiltroTipo('npcs')}
@@ -570,19 +609,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 >
                   NPCs ({countNpcs})
                 </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setFiltroTipo('meus')}
+                  className={`px-3 py-1.5 rounded-xs uppercase font-bold text-[10px] tracking-wider transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
+                    filtroTipo === 'meus'
+                      ? 'bg-[#8b0000] text-white shadow-xs'
+                      : 'bg-[#1b1719] text-[#a89f91] hover:text-white border border-[#3b181b]'
+                  }`}
+                >
+                  Meus Personagens ({countMeus})
+                </button>
               )}
-
-              <button
-                type="button"
-                onClick={() => setFiltroTipo('meus')}
-                className={`px-3 py-1.5 rounded-xs uppercase font-bold text-[10px] tracking-wider transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
-                  filtroTipo === 'meus'
-                    ? 'bg-[#8b0000] text-white shadow-xs'
-                    : 'bg-[#1b1719] text-[#a89f91] hover:text-white border border-[#3b181b]'
-                }`}
-              >
-                Meus Personagens ({countMeus})
-              </button>
 
               <button
                 type="button"
@@ -622,7 +661,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   Gerar Primeiro NPC
                 </button>
               ) : (
-                (filtroTipo === 'meus' || usuarioAtual.role === 'mestre') && (
+                filtroTipo === 'meus' && usuarioAtual.role !== 'mestre' && (
                   <button
                     type="button"
                     onClick={() => onCriarNovo('jogador')}
