@@ -204,6 +204,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     idsJogadoresValidos.has(id)
   ).length;
 
+  const buscaAtivaMestre = usuarioAtual.role === 'mestre' && busca.trim().length > 0;
+
   const filtrados = personagens
     .filter((p) => {
       // Regra de Sigilo Absoluto: Jogador NUNCA vê fichas ou NPCs criados pelo Mestre
@@ -215,6 +217,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
       return true;
     })
     .filter((p) => {
+      // No perfil do Mestre, quando houver busca ativa, ignora a aba selecionada e busca em tudo
+      if (buscaAtivaMestre) {
+        return true;
+      }
       if (filtroTipo === 'meus') {
         if (usuarioAtual.role === 'mestre') {
           return p.usuarioId === usuarioAtual.id && p.tipo === 'jogador';
@@ -230,13 +236,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
       return true;
     })
     .filter((p) => {
-      const termo = busca.toLowerCase();
+      const termo = busca.trim().toLowerCase();
       if (!termo) return true;
       return (
-        p.nome.toLowerCase().includes(termo) ||
-        p.cla.toLowerCase().includes(termo) ||
-        p.geracao.toLowerCase().includes(termo) ||
-        p.jogador.toLowerCase().includes(termo)
+        (p.nome || '').toLowerCase().includes(termo) ||
+        (p.cla || '').toLowerCase().includes(termo) ||
+        (p.geracao || '').toLowerCase().includes(termo) ||
+        (p.jogador || '').toLowerCase().includes(termo) ||
+        (p.usuarioNome || '').toLowerCase().includes(termo)
       );
     });
 
@@ -636,6 +643,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </button>
             </div>
           </div>
+
+          {buscaAtivaMestre && (
+            <div className="px-3 py-1.5 -mt-3 bg-[#1a1014] border border-[#522228] rounded-xs flex items-center justify-between gap-2 text-[11px] text-[#d4af37]">
+              <span>
+                Buscando em <strong>todas as abas</strong> (NPCs e Jogadores):{' '}
+                <strong className="text-white">{filtrados.length}</strong> resultado(s)
+              </span>
+              <button
+                type="button"
+                onClick={() => setBusca('')}
+                className="text-[10px] font-bold uppercase text-[#a89f91] hover:text-white cursor-pointer underline decoration-dotted"
+              >
+                Limpar
+              </button>
+            </div>
+          )}
 
           {/* Grid de Personagens */}
           <SmoothReveal triggerKey={filtroTipo} variant="subpanel" animateOnMount={false}>

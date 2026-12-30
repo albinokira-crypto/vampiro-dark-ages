@@ -1,6 +1,6 @@
 {
-    "version":  "v1.53.0",
-    "versionCode":  1530,
-    "updatedAt":  "2026-12-30T23:15:00.000Z",
-    "changelog":  "feat(painel-mestre): reorganiza o topo do Narrador com 5 abas sem ícones acima do título (Bestiário limpo e ajustado), remove Criar Cainita, texto descritivo e Meus Personagens no Mestre, e alinha Gerar NPC, Sessão e Distribuir XP na mesma linha"
+    "version":  "v1.54.0",
+    "versionCode":  1540,
+    "updatedAt":  "2026-12-30T23:18:00.000Z",
+    "changelog":  "feat(busca-global-mestre): busca por nome, clã, geração ou jogador no perfil do Mestre passa a retornar resultados de todas as abas (NPCs e Jogadores), incluindo nome de login"
 }
