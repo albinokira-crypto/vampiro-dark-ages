@@ -1,6 +1,6 @@
 {
-    "version":  "v1.55.0",
-    "versionCode":  1550,
-    "updatedAt":  "2026-12-30T23:44:00.000Z",
-    "changelog":  "feat(card-personagem-trofeu): foto grande sem sobras nem linha branca divisória, remove selos administrativos do card, nome/Vontade/Trilha completos em linha única, selo Diablerie Ativa no texto e mini-cards 4 por linha de Troféus de Diablerie com arte Nano Banana"
+    "version":  "v1.56.0",
+    "versionCode":  1560,
+    "updatedAt":  "2026-12-31T00:12:00.000Z",
+    "changelog":  "feat(card-relevo-trofeus-5x): aplica estampa reta em alto-relevo monocromático da logo Vampire: The Dark Ages no card e atualiza Troféus de Diablerie para 5 por linha sem quadrado/borda (primeiro nome no topo, caveira Nano Banana ao centro e Clã/Geração abaixo)"
 }

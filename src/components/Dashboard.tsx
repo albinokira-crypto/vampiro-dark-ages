@@ -30,6 +30,7 @@ import { ModalGeradorNpc } from './ModalGeradorNpc';
 import { ModalXpSessaoGeral } from './ModalXpSessaoGeral';
 import { ModalJogadoresSessao } from './ModalJogadoresSessao';
 import trofeuCaveiraDiablerie from '../assets/trofeu-caveira-diablerie.jpg';
+import carimboAltoRelevoVda from '../assets/carimbo-alto-relevo-vda.png';
 import {
   calcularDetalhesAtalho,
   ATALHOS_CARD_PADRAO,
@@ -810,30 +811,38 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
                         {/* Coluna Direita: Identificação + Selo Diablerie Ativa + Bloco Sangue/Vontade/Trilha colado da foto à borda direita */}
                         <div className="flex-1 min-w-0 flex flex-col justify-between">
-                          <div className="px-2.5 sm:px-3 pt-2.5 pb-1.5 space-y-0.5 min-w-0 flex-1 flex flex-col justify-center">
+                          <div className="relative overflow-hidden px-2.5 sm:px-3 pt-2.5 pb-1.5 space-y-0.5 min-w-0 flex-1 flex flex-col justify-center">
+                            {/* Estampa reta em alto-relevo monocromático Vampire: The Dark Ages */}
+                            <img
+                              src={carimboAltoRelevoVda}
+                              alt=""
+                              aria-hidden="true"
+                              className="pointer-events-none select-none absolute right-1.5 top-1/2 -translate-y-1/2 w-[112px] sm:w-[132px] h-auto opacity-95"
+                            />
+
                             <h3
-                              className="font-gothic font-bold text-[#d4af37] group-hover:text-white transition-colors whitespace-nowrap overflow-hidden leading-tight tracking-tight"
+                              className="relative z-10 font-gothic font-bold text-[#d4af37] group-hover:text-white transition-colors whitespace-nowrap overflow-hidden leading-tight tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
                               style={{ fontSize: tamanhoFonteNome }}
                               title={nomeExibido}
                             >
                               {nomeExibido}
                             </h3>
 
-                            <p className="text-[11px] sm:text-xs text-[#a89f91] italic truncate">
+                            <p className="relative z-10 text-[11px] sm:text-xs text-[#a89f91] italic truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
                               {p.cla || 'Sem Clã'}
                             </p>
 
-                            <p className="text-[11px] sm:text-xs text-[#8e8273] truncate">
+                            <p className="relative z-10 text-[11px] sm:text-xs text-[#8e8273] truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
                               {p.geracao || 'Geração Indefinida'}
                             </p>
 
-                            <p className="text-[10px] sm:text-[11px] text-[#706456] truncate">
+                            <p className="relative z-10 text-[10px] sm:text-[11px] text-[#706456] truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
                               Jogador:{' '}
                               <strong className="text-[#ded6cb]">{p.jogador || p.usuarioNome}</strong>
                             </p>
 
                             {p.diablerieAtiva && (usuarioAtual.role === 'mestre' || p.usuarioId === usuarioAtual.id) && (
-                              <div className="pt-1">
+                              <div className="relative z-10 pt-1">
                                 <span
                                   className="block w-full px-1.5 py-0.5 rounded-xs text-[9px] font-bold uppercase bg-purple-950/90 text-purple-200 border border-purple-500 truncate text-center"
                                   title={`Diablerie Ativa (${p.diablerieAtiva.alvoNome})`}
@@ -973,11 +982,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         </div>
                       </div>
 
-                      {/* Mini-cards Troféu de Diablerie (4 lado a lado com arte de caveira Nano Banana como marca d'água) */}
+                      {/* Troféus de Diablerie (5 lado a lado, sem quadrado/borda, arte Nano Banana flutuando) */}
                       {(p.trofeusDiablerie?.length || 0) > 0 &&
                         (usuarioAtual.role === 'mestre' || p.usuarioId === usuarioAtual.id) && (
-                          <div className="px-4 sm:px-5 pt-3 space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
+                          <div className="px-3 sm:px-4 pt-3 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#251419]">
                               <span className="text-[9px] font-gothic font-bold uppercase tracking-wider text-amber-300/90 flex items-center gap-1">
                                 <Trophy className="w-3 h-3 text-[#d4af37] shrink-0" />
                                 <span>Troféus de Diablerie</span>
@@ -986,32 +995,60 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 {p.trofeusDiablerie?.length}
                               </span>
                             </div>
-                            <div className="grid grid-cols-4 gap-1.5">
+                            <div className="grid grid-cols-5 gap-1 pt-0.5">
                               {p.trofeusDiablerie?.map((trf) => {
-                                const vitimaNome = trf.alvoNome || 'Cainita';
+                                const vitimaNome = (trf.alvoNome || 'Cainita').trim();
+                                const primeiroNome = vitimaNome.split(/\s+/)[0] || 'Cainita';
+                                const claTexto = (trf.alvoCla || '').trim();
+                                const gerTexto = (trf.alvoGeracao || '')
+                                  .replace(/\s*Gera[cç][aã]o/i, ' Ger.')
+                                  .trim();
                                 const detalhes = [trf.alvoCla, trf.alvoGeracao]
                                   .filter(Boolean)
                                   .join(' • ');
+                                const fontePrimeiroNome =
+                                  primeiroNome.length <= 7
+                                    ? '9.5px'
+                                    : primeiroNome.length <= 10
+                                    ? '8.5px'
+                                    : '7.5px';
+                                const fonteCla = claTexto.length > 10 ? '6.8px' : '7.5px';
+
                                 return (
                                   <div
                                     key={trf.id}
                                     title={`Diablerizou: ${vitimaNome}${detalhes ? ` (${detalhes})` : ''}`}
-                                    className="relative overflow-hidden h-[66px] sm:h-[72px] rounded-xs border border-red-900/80 hover:border-[#d4af37]/80 bg-[#0b0406] flex items-center justify-center p-1 text-center shadow-inner transition-colors"
+                                    className="flex flex-col items-center justify-between text-center gap-0.5 min-w-0 py-0.5"
                                   >
+                                    <span
+                                      className="w-full font-gothic font-black uppercase text-amber-100 whitespace-nowrap overflow-hidden leading-none tracking-tight"
+                                      style={{ fontSize: fontePrimeiroNome }}
+                                    >
+                                      {primeiroNome}
+                                    </span>
+
                                     <img
                                       src={trofeuCaveiraDiablerie}
                                       alt=""
                                       aria-hidden="true"
-                                      className="pointer-events-none select-none absolute inset-0 w-full h-full object-contain opacity-65 mix-blend-lighten scale-105"
+                                      className="pointer-events-none select-none w-11 h-11 sm:w-12 sm:h-12 object-contain mix-blend-lighten shrink-0"
                                     />
-                                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-black/30" />
-                                    <span
-                                      className={`relative z-10 font-gothic font-black uppercase text-amber-100 leading-tight drop-shadow-[0_1px_5px_rgba(0,0,0,1)] break-words line-clamp-2 ${
-                                        vitimaNome.length > 11 ? 'text-[8.5px]' : 'text-[10px]'
-                                      }`}
-                                    >
-                                      {vitimaNome}
-                                    </span>
+
+                                    <div className="w-full leading-tight min-w-0">
+                                      {claTexto && (
+                                        <div
+                                          className="text-[#b9afa2] whitespace-nowrap overflow-hidden"
+                                          style={{ fontSize: fonteCla }}
+                                        >
+                                          {claTexto}
+                                        </div>
+                                      )}
+                                      {gerTexto && (
+                                        <div className="text-[7px] sm:text-[7.5px] font-mono font-bold text-[#d4af37] whitespace-nowrap overflow-hidden">
+                                          {gerTexto}
+                                        </div>
+                                      )}
+                                    </div>
                                   </div>
                                 );
                               })}
