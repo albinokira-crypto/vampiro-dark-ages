@@ -72,6 +72,7 @@ import { ModalAbsorverDiablerieXP } from './ModalAbsorverDiablerieXP';
 import { ModalMorteFinalNoite } from './ModalMorteFinalNoite';
 import { ModalComprarMetaDisciplina } from './ModalComprarMetaDisciplina';
 import { ModalPoderesDisciplinaFicha } from './ModalPoderesDisciplinaFicha';
+import trofeuCaveiraDiablerie from '../assets/trofeu-caveira-diablerie.jpg';
 import { CaveiraOssosX } from './CaveiraOssosX';
 import {
   aplicarReducaoGeracaoDiablerie,
@@ -4548,12 +4549,16 @@ export const FichaPersonagem: React.FC<FichaPersonagemProps> = ({
                       {ficha.trofeusDiablerie?.map((trf) => (
                         <div
                           key={trf.id}
-                          className="bg-[#11070d] border border-red-900/70 rounded-xs p-3 flex items-start gap-3 shadow-inner"
+                          className="bg-[#11070d] border border-red-900/70 rounded-xs overflow-hidden flex items-stretch shadow-inner"
                         >
-                          <div className="p-2 rounded-xs bg-gradient-to-br from-[#3b0712] to-[#581c87] border border-purple-500/70 text-[#d4af37] shrink-0">
-                            <Trophy className="w-5 h-5" />
+                          <div className="w-[82px] sm:w-[94px] shrink-0 bg-[#0b0406] flex items-center justify-center overflow-hidden">
+                            <img
+                              src={trofeuCaveiraDiablerie}
+                              alt="Caveira de Troféu de Diablerie"
+                              className="w-full h-full object-contain mix-blend-lighten select-none pointer-events-none scale-105"
+                            />
                           </div>
-                          <div className="min-w-0 flex-1 space-y-1">
+                          <div className="min-w-0 flex-1 p-3 flex flex-col justify-center space-y-1">
                             <div className="flex items-center justify-between gap-2 flex-wrap">
                               <span className="text-xs sm:text-sm font-gothic font-black text-white uppercase tracking-wide">
                                 Diablerizou: {trf.alvoNome}
